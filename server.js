@@ -449,9 +449,22 @@ async function uploadAsset({ request, url, ctx }) {
 function codeFiles(directory) {
     const out = path.join(directory, 'export');
     const scenes = listFiles(path.join(out, 'scenes'), /\.js$/).map((file) => 'scenes/' + file);
-    const files = [...scenes, 'main.js', 'index.html'].filter((file) => fs.existsSync(path.join(out, file)));
+    const files = [...scenes, 'main.js', 'index.html', 'README.txt'].filter((file) => fs.existsSync(path.join(out, file)));
 
     return files.map((file) => ({ path: file, modified: fs.statSync(path.join(out, file)).mtime.toISOString() }));
+}
+
+const EDITABLE = /\.(js|html|css|json|txt|md)$/i;
+
+async function writeCodeFile({ request, parts, ctx }) {
+    const rel = parts.slice(4).join('/');
+    const file = inside(path.join(ctx.directory, 'export'), rel);
+    if (!EDITABLE.test(rel) || !fs.existsSync(file)) {
+        throw httpError(404, 'no editable file export/' + rel);
+    }
+    fs.writeFileSync(file, await readBody(request));
+
+    return { saved: true, modified: fs.statSync(file).mtime.toISOString() };
 }
 
 async function reveal({ request, ctx }) {
@@ -492,6 +505,7 @@ const PROJECT_ROUTES = {
     'POST reveal': reveal,
     'POST code': sceneCode,
     'GET code': ({ ctx }) => codeFiles(ctx.directory),
+    'PUT code/:name': writeCodeFile,
 };
 
 function routeKey(method, parts) {

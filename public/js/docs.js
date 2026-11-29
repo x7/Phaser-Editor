@@ -74,17 +74,133 @@ function revealButton() {
     return h('button', { class: 'mini-button', onclick: () => api.send('POST', '/api/projects/' + encodeURIComponent(editor.project.slug) + '/reveal', { export: true }).then((result) => editor.setStatus('Opened ' + result.folder)) }, 'Show folder');
 }
 
+const NOTES = {
+    'main.js': 'Rebuilt from Project settings on every save',
+    'index.html': 'Rebuilt from Project settings on every save',
+};
+
+const writes = new Map();
+let pollTimer = null;
+
+function codeUrl(path) {
+    return '/api/projects/' + encodeURIComponent(editor.project.slug) + '/code/' + path.split('/').map(encodeURIComponent).join('/');
+}
+
+async function readFile(path) {
+    const res = await fetch(projectFileUrl('export/' + path), { cache: 'no-store' });
+
+    return res.ok ? res.text() : null;
+}
+
+function queueWrite(doc, text, setState) {
+    const pending = writes.get(doc.path);
+    if (pending) {
+        clearTimeout(pending.timer);
+    }
+    setState('saving…');
+    const job = { text, setState };
+    job.timer = setTimeout(() => flushOne(doc.path), 400);
+    writes.set(doc.path, job);
+}
+
+async function flushOne(path) {
+    const job = writes.get(path);
+    if (!job) {
+        return;
+    }
+    clearTimeout(job.timer);
+    writes.delete(path);
+    try {
+        await api.request('PUT', codeUrl(path), job.text, { 'Content-Type': 'text/plain; charset=utf-8' });
+        job.setState('saved');
+    } catch (error) {
+        job.setState('not saved');
+        editor.setStatus('Could not write export/' + path + ': ' + error.message, 'error');
+    }
+}
+
+export function flushWrites() {
+    return Promise.all([...writes.keys()].map(flushOne));
+}
+
+function insertAtCursor(area, text) {
+    area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');
+    area.dispatchEvent(new Event('input'));
+}
+
+function codeEditor(doc, code, setState) {
+    const area = h('textarea', { class: 'code-input', spellcheck: 'false', wrap: 'off', autocapitalize: 'off', autocomplete: 'off' });
+    const layer = h('pre', { class: 'code-view code-layer', 'aria-hidden': 'true' });
+    const paint = () => {
+        layer.innerHTML = highlight(area.value) + '\n';
+        layer.scrollTop = area.scrollTop;
+        layer.scrollLeft = area.scrollLeft;
+    };
+    area.value = code;
+    paint();
+    area.addEventListener('input', () => {
+        paint();
+        queueWrite(doc, area.value, setState);
+    });
+    area.addEventListener('scroll', () => {
+        layer.scrollTop = area.scrollTop;
+        layer.scrollLeft = area.scrollLeft;
+    });
+    area.addEventListener('keydown', (event) => {
+        if (event.key === 'Tab') {
+            event.preventDefault();
+            insertAtCursor(area, '\t');
+            return;
+        }
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+            event.preventDefault();
+            flushOne(doc.path);
+        }
+    });
+
+    return { element: h('div', { class: 'code-edit' }, layer, area), area, paint };
+}
+
+function watchFile(doc, area, paint) {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+        if (docs.active !== doc.id || !area.isConnected) {
+            clearInterval(pollTimer);
+            return;
+        }
+        if (writes.has(doc.path)) {
+            return;
+        }
+        const text = await readFile(doc.path);
+        if (text === null || text === area.value || writes.has(doc.path)) {
+            return;
+        }
+        const { selectionStart, selectionEnd, scrollTop } = area;
+        area.value = text;
+        area.setSelectionRange(Math.min(selectionStart, text.length), Math.min(selectionEnd, text.length));
+        area.scrollTop = scrollTop;
+        paint();
+    }, 1200);
+}
+
 async function renderCode(view, doc) {
-    const res = await fetch(projectFileUrl('export/' + doc.path), { cache: 'no-store' });
-    const code = res.ok ? await res.text() : '// could not read export/' + doc.path;
+    const code = await readFile(doc.path);
     if (docs.active !== doc.id) {
         return;
     }
-    const stale = editor.anyDirty() && doc.path.startsWith('scenes/');
-    const copy = h('button', { class: 'mini-button', onclick: () => navigator.clipboard.writeText(code).then(() => editor.setStatus('Copied ' + doc.path, 'ok')) }, 'Copy');
-    view.replaceChildren(
-        docBar(doc, stale ? h('span', { class: 'doc-note' }, 'unsaved changes not in here yet, Ctrl+S updates it') : null, copy, revealButton()),
-        h('pre', { class: 'code-view doc-code', html: highlight(code) }));
+    if (code === null) {
+        view.replaceChildren(docBar(doc), h('p', { class: 'note', style: 'padding: 16px' }, 'Could not read export/' + doc.path));
+        return;
+    }
+    const state = h('span', { class: 'doc-note' }, 'saved');
+    const setState = (text) => {
+        state.textContent = text;
+    };
+    const note = NOTES[doc.path] || (doc.path.startsWith('scenes/') ? 'Only code inside the USER-CODE blocks survives a scene save' : '');
+    const { element, area, paint } = codeEditor(doc, code, setState);
+    const copy = h('button', { class: 'mini-button', onclick: () => navigator.clipboard.writeText(area.value).then(() => editor.setStatus('Copied ' + doc.path, 'ok')) }, 'Copy');
+    view.replaceChildren(docBar(doc, h('span', { class: 'doc-note' }, note), state, copy, revealButton()), element);
+    watchFile(doc, area, paint);
 }
 
 function renderImage(view, doc) {

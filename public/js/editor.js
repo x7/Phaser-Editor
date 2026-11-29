@@ -7,7 +7,7 @@ import { prefs, onPrefs, prefsSections, resetPrefs, setPref, formControls, THEME
 import { SHORTCUTS, shortcutTable } from './shortcuts.js';
 import { SCENE_SIZES, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, className, emptyScene } from './shared.js';
 import { frameCanvas, resetFrames } from './frames.js';
-import { docs, highlight, openDoc, showScene, closeDoc, refreshDocs, DOC_ICONS } from './docs.js';
+import { docs, highlight, openDoc, showScene, closeDoc, refreshDocs, flushWrites, DOC_ICONS } from './docs.js';
 
 const HISTORY_LIMIT = 300;
 const CLIPBOARD_KEY = 'pse:clipboard';
@@ -688,6 +688,7 @@ Object.assign(editor, {
     async saveAll(silent = false) {
         const dirty = [...this.scenes].filter(([name]) => this.isDirty(name));
         try {
+            await flushWrites();
             for (const [name, state] of dirty) {
                 await api.send('PUT', sceneUrl(name), state.doc);
                 state.savedVersion = state.version;

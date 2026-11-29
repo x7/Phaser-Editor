@@ -403,7 +403,7 @@ export class Viewport {
         view.setPosition(object.x, object.y);
         view.setDepth(OBJECT_DEPTH + index);
         view.setAngle(object.angle || 0);
-        view.setVisible(object.visible !== false);
+        view.setVisible(object.visible !== false && this.editingId !== object.id);
         if (object.type === 'point') {
             view.label.setText(object.name);
             view.setScale(1 / this.camera.zoom);
@@ -679,12 +679,81 @@ export class Viewport {
         });
     }
 
+    editText(object) {
+        if (!object || this.textBox) {
+            return;
+        }
+        const editor = this.editor;
+        const before = editor.snapshot();
+        const zoom = this.camera.zoom;
+        const scale = zoom * (object.scaleY ?? 1);
+        const box = document.createElement('textarea');
+        box.className = 'text-edit';
+        box.spellcheck = false;
+        box.rows = 1;
+        box.cols = 1;
+        box.value = object.text || '';
+        Object.assign(box.style, {
+            font: `${object.fontStyle || ''} ${(object.fontSize || 20) * scale}px ${object.font || 'Arial'}`,
+            color: object.color || '#ffffff',
+            textAlign: object.align || 'center',
+            transform: `translate(${-(object.originX ?? 0.5) * 100}%, ${-(object.originY ?? 0.5) * 100}%) rotate(${object.angle || 0}deg)`,
+            transformOrigin: `${(object.originX ?? 0.5) * 100}% ${(object.originY ?? 0.5) * 100}%`,
+        });
+        const place = () => {
+            const at = this.toScreen(object.x, object.y);
+            box.style.left = at.x + 'px';
+            box.style.top = at.y + 'px';
+            box.style.width = '0px';
+            box.style.height = '0px';
+            box.style.width = Math.max(24, box.scrollWidth + 4) + 'px';
+            box.style.height = box.scrollHeight + 'px';
+        };
+        const original = object.text || 'Text';
+        this.editingId = object.id;
+        this.syncObjects(editor.doc);
+        this.textBox = box;
+        let done = false;
+        const finish = () => {
+            if (done) {
+                return;
+            }
+            done = true;
+            this.textBox = null;
+            this.editingId = null;
+            box.remove();
+            editor.setObjectsValuesLive(new Map([[object.id, { text: box.value.length ? box.value : original }]]));
+            editor.endChange(before, 'Edit text');
+            this.syncObjects(editor.doc);
+        };
+        box.addEventListener('input', () => {
+            editor.setObjectsValuesLive(new Map([[object.id, { text: box.value }]]));
+            place();
+        });
+        box.addEventListener('keydown', (event) => {
+            event.stopPropagation();
+            if (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey)) {
+                event.preventDefault();
+                finish();
+            }
+        });
+        box.addEventListener('blur', finish);
+        this.element.append(box);
+        place();
+        box.focus();
+        box.select();
+    }
+
     startPan(pointer) {
         this.drag = { kind: 'pan', startX: pointer.x, startY: pointer.y, scrollX: this.camera.scrollX, scrollY: this.camera.scrollY };
         this.element.style.cursor = 'grabbing';
     }
 
     onPointerDown(pointer) {
+        if (this.textBox) {
+            this.textBox.blur();
+            return;
+        }
         const world = this.toWorld(pointer.x, pointer.y);
         const editor = this.editor;
         const panning = this.spaceHeld || this.editor.tool === 'pan';
@@ -732,6 +801,10 @@ export class Viewport {
         }
         if (shift) {
             this.drag = { kind: 'marquee', startX: world.x, startY: world.y, x: world.x, y: world.y, additive: true };
+            return;
+        }
+        if (object && object.type === 'text' && pointer.event.detail >= 2) {
+            this.editText(object);
             return;
         }
         if (object) {
@@ -1056,7 +1129,7 @@ export class Viewport {
         for (const id of many ? selection.ids : []) {
             this.drawBox({ kind: 'object', id });
         }
-        if (selection && !many) {
+        if (selection && !many && !this.editingId) {
             this.drawGizmo(selection);
         }
 

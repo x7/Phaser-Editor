@@ -40,7 +40,7 @@ Pick a tool from the toolbar and click or drag in the scene:
 * **Select** `V` clicks and drags objects, scales them from the corners and rotates them with the knob on top
 * **Move** `W` drags objects along red and green axis arrows, and dragging empty space moves the view around
 * **Pan** `H` only moves the view
-* **Rect** `R`, **Ellipse** `E` and **Text** `T` add shapes and text
+* **Rect** `R`, **Ellipse** `E` and **Text** `T` add shapes and text. A new text opens ready for typing right on the canvas, Enter or a click elsewhere finishes it, Shift+Enter starts a new line, and double clicking a text later edits it the same way
 * **Zone** `Z` adds an invisible click area, handy for doors and buttons
 * **Point** `P` adds a spawn point your code can read
 
@@ -71,7 +71,7 @@ projects/mygame/export/
   lib/phaser.min.js
 ```
 
-You can see these files in the **code** section of the Files panel. Click one to read it.
+You can see these files in the **code** section of the Files panel. Click one and it opens in a tab next to your scenes, in the same editor VS Code uses: line numbers, bracket colours, a minimap, and autocomplete that knows the whole Phaser API (type `this.add.` and it lists everything you can add). Changes are written to disk as you type, and if you edit the file somewhere else the tab picks that up too. The editor and the Phaser types load from a CDN, so they need an internet connection; without one you get a simpler editor.
 
 Each scene class has two marked areas that belong to you, between `START-USER-CODE` and `END-USER-CODE`, plus a smaller one in the constructor. Anything you write there is kept every time the file is regenerated. Everything else is rewritten from the editor. Objects set to Class or Public scope become fields like `this.player`, and spawn points are available as `this.points.name`.
 

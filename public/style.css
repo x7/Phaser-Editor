@@ -505,6 +505,7 @@ body.editor { display: grid; grid-template-rows: 48px minmax(0, 1fr) 26px; heigh
 .code-input { resize: none; outline: none; background: transparent; color: transparent; caret-color: var(--text); user-select: text; }
 .code-input::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); color: transparent; }
 .code-layer::-webkit-scrollbar { display: none; }
+.code-loading { display: grid; place-items: center; height: 100%; color: var(--faint); }
 .doc-stage { flex: 1; display: grid; place-items: center; overflow: auto; padding: 24px; background: conic-gradient(var(--checker-a) 25%, var(--checker-b) 0 50%, var(--checker-a) 0 75%, var(--checker-b) 0) 0 0 / 16px 16px; }
 .doc-stage img { max-width: 100%; max-height: 100%; box-shadow: 0 0 0 1px var(--line); }
 .doc-frames { padding: 14px; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
@@ -528,6 +529,23 @@ body.editor { display: grid; grid-template-rows: 48px minmax(0, 1fr) 26px; heigh
 .zoom-box button { height: 26px; min-width: 28px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); cursor: pointer; }
 .zoom-box button:hover { color: var(--text); background: var(--hover-strong); }
 .zoom-label { min-width: 54px !important; font-size: 12px; }
+.text-edit {
+    position: absolute;
+    z-index: 3;
+    min-width: 24px;
+    margin: 0;
+    padding: 0 2px;
+    border: 0;
+    outline: 1.5px dashed var(--accent);
+    outline-offset: 3px;
+    background: transparent;
+    line-height: 1.18;
+    white-space: pre;
+    overflow: hidden;
+    resize: none;
+    caret-color: var(--accent);
+}
+.text-edit::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 .empty-state { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
 
 .outline { flex: 1; overflow: auto; padding: 0 6px 12px; outline: none; }

@@ -440,6 +440,9 @@ Object.assign(editor, {
         this.expanded.add('#objects');
         this.select({ kind: 'object', id });
         this.setTool('select');
+        if (type === 'text') {
+            requestAnimationFrame(() => this.viewport.editText(this.objectById(id)));
+        }
 
         return object;
     },

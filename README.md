@@ -1,0 +1,103 @@
+# Phaser Scene Editor
+
+A visual scene editor for Phaser 3 that runs in your browser. You lay out scenes with the mouse, set properties in an inspector, and it writes plain Phaser scene classes you can keep working on in your own code editor.
+
+The layout follows Phaser Editor: a toolbar on top, Outline and Files on the left, the scene in the middle, Inspector and Blocks on the right. This is an independent project and isn't affiliated with the official Phaser Editor.
+
+## What you need
+
+Node.js 20.19 or newer. There's nothing to install from npm, Phaser itself is already included.
+
+## Getting started
+
+```
+git clone https://github.com/x7/Phaser-Editor.git
+cd Phaser-Editor
+npm start
+```
+
+That starts a small local server on port 8090 and opens the projects page in your browser. If it doesn't open by itself, go to http://127.0.0.1:8090/
+
+To use another port, run `node server.js --port 3000`.
+
+## Making a project
+
+Click **New project** and pick a starting point:
+
+* **Empty** gives you one blank scene at whatever size you choose
+* **Title screen** has a menu with a Play button that starts a level
+* **Platformer** comes with Arcade physics, ledges, coins and a player you move with the arrow keys
+* **Point & click** has two rooms joined by doors
+* **Mobile menu** is a portrait menu sized for phones
+* **Pixel art** is a small 320×180 scene with crisp scaling
+
+Every project is a folder inside `projects/`, next to the editor.
+
+## Using the editor
+
+Pick a tool from the toolbar and click or drag in the scene:
+
+* **Select** `V` clicks and drags objects, scales them from the corners and rotates them with the knob on top
+* **Move** `W` drags objects along red and green axis arrows, and dragging empty space moves the view around
+* **Pan** `H` only moves the view
+* **Rect** `R`, **Ellipse** `E` and **Text** `T` add shapes and text
+* **Zone** `Z` adds an invisible click area, handy for doors and buttons
+* **Point** `P` adds a spawn point your code can read
+
+Holding Space or the middle mouse button also moves the view with any tool, and the mouse wheel zooms.
+
+Click empty space inside the scene and the Inspector shows the scene itself: its class name, size, background colour and whether the game starts there. Click an object and it shows that object's position, size, colours, text style, physics body and so on. Drag a field's label left or right to scrub the number.
+
+The Outline lists everything in the scene. Drag rows to change the order, double click to rename, and use the eye and lock icons to hide or lock objects. Hidden objects disappear from the scene view completely but stay in the Outline.
+
+Interactions let objects react to the mouse without writing code. Pick a trigger (mouse enters, leaves, presses or clicks), then an action (show, hide, toggle, go to another scene, open a link or log a message).
+
+## Images and atlases
+
+Click **+** on the Blocks panel, or drop files onto it, to add images to the project. Then drag them into the scene.
+
+Texture atlases work too. Add the atlas `.json` together with its `.png` pages. Phaser 3 multiatlas files and TexturePacker JSON Hash or JSON Array files are all supported. Every frame shows up in Blocks, ready to drag in, and the Inspector lets you switch an image to another atlas or frame.
+
+## Your code
+
+Saving (`Ctrl+S`) writes the game into the project's `export` folder. Autosave does the same every 30 seconds, and you can change that in Settings. The first save creates the files and every save after that updates them:
+
+```
+projects/mygame/export/
+  index.html          loads Phaser, the scenes and main.js
+  main.js             the game config
+  scenes/Level.js     one Phaser.Scene class per scene
+  assets/             your images and atlases
+  lib/phaser.min.js
+```
+
+You can see these files in the **code** section of the Files panel. Click one to read it.
+
+Each scene class has two marked areas that belong to you, between `START-USER-CODE` and `END-USER-CODE`, plus a smaller one in the constructor. Anything you write there is kept every time the file is regenerated. Everything else is rewritten from the editor. Objects set to Class or Public scope become fields like `this.player`, and spawn points are available as `this.points.name`.
+
+**Play** (`Ctrl+Enter`) saves and opens the current scene in a new tab. To put the game online, upload the `export` folder to any static host.
+
+Game wide settings such as the game size, scale mode, pixel art, Arcade physics and gravity, and whether the code uses script tags or ES modules are under **Project settings** (the sliders icon in the toolbar).
+
+## Handy shortcuts
+
+* `Ctrl+S` saves and updates the code
+* `Ctrl+Enter` plays the current scene
+* `Ctrl+K` finds any command
+* `Ctrl+Z` and `Ctrl+Shift+Z` undo and redo
+* `Ctrl+D` duplicates
+* Arrow keys nudge by 1 pixel, hold Shift for more
+* `F` fits the scene in the view and `G` shows the grid
+* `?` lists every shortcut
+
+## Settings
+
+The **Settings** tab on the projects page holds your editor preferences: dark or light theme (there's also a quick switch in the top bar), accent colour, text size, the scene background grid, mouse wheel behaviour, autosave and more. They're saved in your browser and apply to every project.
+
+## How the code is laid out
+
+`server.js` is the local server. It stores projects on disk and builds the `export` folder.
+
+`compiler.js` turns a scene into a Phaser scene class, `templates.js` holds the starter projects and `atlases.js` reads texture atlas files.
+
+Everything that runs in the browser lives in `public`: `editor.html` with `js/editor.js` for the editor, `index.html` with `js/home.js` for the projects page, `js/viewport.js` for the scene view, and `js/inspector.js`, `js/outline.js` and `js/prefs.js` for the panels and settings.

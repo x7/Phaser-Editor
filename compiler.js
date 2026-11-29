@@ -1,0 +1,467 @@
+const { className, DEFAULT_SETTINGS, DEFAULT_BACKGROUND } = require('./public/js/shared.js');
+
+const RESERVED = new Set(['points', 'this', 'class', 'const', 'let', 'var', 'new', 'function', 'return', 'scene',
+    'default', 'delete', 'in', 'of', 'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'break', 'continue', 'try',
+    'catch', 'finally', 'throw', 'typeof', 'instanceof', 'void', 'with', 'yield', 'await', 'import', 'export', 'super',
+    'extends', 'static', 'enum', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'window', 'document', 'Phaser']);
+
+const USER_BLOCKS = {
+    head: [null, '/* START OF COMPILED CODE */'],
+    constructor: ['/* START-USER-CTR-CODE */', '/* END-USER-CTR-CODE */'],
+    body: ['/* START-USER-CODE */', '/* END-USER-CODE */'],
+    tail: ['/* END OF COMPILED CODE */', null],
+};
+
+const DEFAULT_BLOCKS = {
+    head: '\n// You can write more code here\n\n',
+    constructor: '\n\t\t// Write your code here.\n\t\t',
+    body: `
+
+	// Write your code here
+
+	preload() {
+
+		this.editorPreload();
+	}
+
+	create() {
+
+		this.editorCreate();
+	}
+
+	`,
+    tail: '\n\n// You can write more code here\n',
+};
+
+function projectSettings(project) {
+    return { ...DEFAULT_SETTINGS, ...((project && project.settings) || {}) };
+}
+
+function reindent(code, settings) {
+    if (settings.indent === 'tab') {
+        return code;
+    }
+    const unit = ' '.repeat(Number(settings.indent) || 4);
+
+    return code.replace(/^\t+/gm, (tabs) => unit.repeat(tabs.length));
+}
+
+function identifier(name, used) {
+    let result = String(name).replace(/[^\w$]/g, '_');
+    if (!/^[A-Za-z_$]/.test(result)) {
+        result = '_' + result;
+    }
+    if (RESERVED.has(result)) {
+        result += '_';
+    }
+    let unique = result;
+    for (let index = 2; used.has(unique); index++) {
+        unique = result + '_' + index;
+    }
+    used.add(unique);
+
+    return unique;
+}
+
+function js(value) {
+    return JSON.stringify(value);
+}
+
+function num(value) {
+    return String(Math.round(Number(value) * 1000) / 1000);
+}
+
+function hexColor(value) {
+    return '0x' + String(value || '#ffffff').replace('#', '').padStart(6, '0').toLowerCase();
+}
+
+function extractUserBlocks(source) {
+    const blocks = { ...DEFAULT_BLOCKS };
+    if (!source) {
+        return blocks;
+    }
+    for (const [key, [start, end]] of Object.entries(USER_BLOCKS)) {
+        const from = start === null ? 0 : source.indexOf(start);
+        if (from < 0) {
+            continue;
+        }
+        const begin = start === null ? 0 : from + start.length;
+        const until = end === null ? source.length : source.indexOf(end, begin);
+        if (until < 0) {
+            continue;
+        }
+        blocks[key] = source.slice(begin, until);
+    }
+
+    return blocks;
+}
+
+const PHASER_TYPES = {
+    image: 'Phaser.GameObjects.Image', text: 'Phaser.GameObjects.Text', zone: 'Phaser.GameObjects.Zone',
+    rectangle: 'Phaser.GameObjects.Rectangle', ellipse: 'Phaser.GameObjects.Ellipse', point: '{ x: number, y: number }',
+};
+
+function atlasLoad(url, info) {
+    if (info && info.kind === 'atlas') {
+        return `this.load.atlas(${js(url)}, ${js(info.images[0])}, ${js(url)});`;
+    }
+
+    return `this.load.multiatlas(${js(url)}, ${js(url)}, "assets/");`;
+}
+
+function preloadLines(doc, atlases) {
+    const images = doc.objects.filter((object) => object.type === 'image');
+    const single = new Set(images.filter((object) => !object.frame).map((object) => object.asset));
+    const packed = new Set(images.filter((object) => object.frame).map((object) => object.asset));
+    const ret = [
+        ...[...single].map((asset) => `this.load.image(${js(asset)}, ${js(asset)});`),
+        ...[...packed].map((url) => atlasLoad(url, atlases[url])),
+    ];
+
+    return ret.length ? ret : ['// nothing to load'];
+}
+
+function cameraLines(scene) {
+    return [
+        `// ${scene.width}×${scene.height} scene, scaled to fit the game`,
+        'const camera = this.cameras.main;',
+        `camera.setBackgroundColor(${js(scene.background || DEFAULT_BACKGROUND)});`,
+        `camera.setZoom(Math.min(camera.width / ${scene.width}, camera.height / ${scene.height}));`,
+        `camera.centerOn(${num(scene.width / 2)}, ${num(scene.height / 2)});`,
+    ];
+}
+
+function textStyle(object) {
+    const style = [`fontFamily: ${js(object.font || 'Arial')}`, `fontSize: ${js((object.fontSize || 20) + 'px')}`, `color: ${js(object.color || '#ffffff')}`];
+    if (object.fontStyle) {
+        style.push(`fontStyle: ${js(object.fontStyle)}`);
+    }
+    if (object.strokeThickness) {
+        style.push(`stroke: ${js(object.stroke || '#000000')}`, `strokeThickness: ${num(object.strokeThickness)}`);
+    }
+    if (object.align && object.align !== 'left') {
+        style.push(`align: ${js(object.align)}`);
+    }
+    if (object.wrapWidth) {
+        style.push(`wordWrap: { width: ${num(object.wrapWidth)} }`);
+    }
+
+    return style.join(', ');
+}
+
+function createLines(object, v) {
+    const pos = `${num(object.x)}, ${num(object.y)}`;
+    if (object.type === 'text') {
+        return [
+            `const ${v} = this.add.text(${pos}, ${js(object.text || '')}, { ${textStyle(object)} });`,
+            `${v}.setOrigin(${num(object.originX ?? 0.5)}, ${num(object.originY ?? 0.5)});`,
+        ];
+    }
+    if (object.type === 'zone') {
+        return [`const ${v} = this.add.zone(${pos}, ${num(object.width)}, ${num(object.height)});`];
+    }
+    if (object.type === 'rectangle' || object.type === 'ellipse') {
+        const ret = [`const ${v} = this.add.${object.type}(${pos}, ${num(object.width)}, ${num(object.height)}, ${hexColor(object.fill)}, ${num(object.fillAlpha ?? 1)});`];
+        if (object.strokeWidth) {
+            ret.push(`${v}.setStrokeStyle(${num(object.strokeWidth)}, ${hexColor(object.stroke)}, 1);`);
+        }
+
+        return ret;
+    }
+    const frame = object.frame ? ', ' + js(object.frame) : '';
+    const ret = [`const ${v} = this.add.image(${pos}, ${js(object.asset)}${frame});`];
+    if ((object.originX ?? 0.5) !== 0.5 || (object.originY ?? 0.5) !== 0.5) {
+        ret.push(`${v}.setOrigin(${num(object.originX ?? 0.5)}, ${num(object.originY ?? 0.5)});`);
+    }
+    if (object.flipX) {
+        ret.push(`${v}.flipX = true;`);
+    }
+    if (object.flipY) {
+        ret.push(`${v}.flipY = true;`);
+    }
+    if (object.tint && object.tint.toLowerCase() !== '#ffffff') {
+        ret.push(`${v}.setTint(${hexColor(object.tint)});`);
+    }
+
+    return ret;
+}
+
+function displayLines(object, v) {
+    const ret = [];
+    const scalable = object.type === 'image' || object.type === 'text';
+    if (scalable && (object.scaleX !== 1 || object.scaleY !== 1)) {
+        ret.push(`${v}.setScale(${num(object.scaleX)}, ${num(object.scaleY)});`);
+    }
+    if (object.angle) {
+        ret.push(`${v}.angle = ${num(object.angle)};`);
+    }
+    if (object.type !== 'zone' && (object.alpha ?? 1) !== 1) {
+        ret.push(`${v}.alpha = ${num(object.alpha)};`);
+    }
+    if (object.visible === false) {
+        ret.push(`${v}.visible = false;`);
+    }
+
+    return ret;
+}
+
+function bodyLines(object, v) {
+    const isStatic = object.body === 'static';
+    const ret = [`this.physics.add.existing(${v}, ${isStatic});`];
+    if (isStatic) {
+        return ret;
+    }
+    if (object.worldBounds) {
+        ret.push(`${v}.body.setCollideWorldBounds(true);`);
+    }
+    if (object.bounce) {
+        ret.push(`${v}.body.setBounce(${num(object.bounce)});`);
+    }
+    if (object.noGravity) {
+        ret.push(`${v}.body.setAllowGravity(false);`);
+    }
+
+    return ret;
+}
+
+function colliderLines(dynamicBodies, staticBodies) {
+    const ret = [];
+    if (dynamicBodies.length && staticBodies.length) {
+        ret.push('', '// physics: moving bodies land on the static ones');
+        ret.push(`this.physics.add.collider([${dynamicBodies.join(', ')}], [${staticBodies.join(', ')}]);`);
+    }
+    dynamicBodies.forEach((a, idx) => {
+        for (const b of dynamicBodies.slice(idx + 1)) {
+            ret.push(`this.physics.add.collider(${a}, ${b});`);
+        }
+    });
+
+    return ret;
+}
+
+function interactionLines(doc, project, vars) {
+    const rules = doc.interactions || [];
+    const ret = rules.length ? ['', '// interactions'] : [];
+    const interactive = new Set();
+    const sceneNames = new Map(project.scenes.map((item) => [item.name, className(item.name)]));
+    for (const rule of rules) {
+        const source = vars.get(rule.source.ref);
+        const object = doc.objects.find((item) => item.id === rule.source.ref);
+        if (!source || !object || object.type === 'point') {
+            continue;
+        }
+        if (!interactive.has(source)) {
+            interactive.add(source);
+            ret.push(`${source}.setInteractive(${object.type === 'image' ? '{ useHandCursor: true, pixelPerfect: true }' : '{ useHandCursor: true }'});`);
+        }
+        const target = rule.target && rule.target.kind !== 'self' ? vars.get(rule.target.ref) : source;
+        const action = target ? compileAction(rule, target, sceneNames) : null;
+        if (action) {
+            ret.push(`${source}.on(${js(rule.event)}, () => ${action});`);
+        }
+    }
+
+    return ret;
+}
+
+function userBlocks(doc, previous, settings) {
+    const blocks = extractUserBlocks(previous);
+    if (previous) {
+        return blocks;
+    }
+    Object.assign(blocks, doc.starterCode || {});
+    for (const key of Object.keys(blocks)) {
+        blocks[key] = reindent(blocks[key], settings);
+    }
+
+    return blocks;
+}
+
+function compileScene(project, scene, doc, previous, atlases = {}) {
+    const cls = className(scene.name);
+    const settings = projectSettings(project);
+    const blocks = userBlocks(doc, previous, settings);
+    const used = new Set();
+    const fields = [];
+    const assignFields = [];
+    const vars = new Map(doc.objects.map((object) => [object.id, identifier(object.name, used)]));
+    const create = cameraLines(scene);
+
+    const points = [];
+    const staticBodies = [];
+    const dynamicBodies = [];
+    const physics = settings.physics === 'arcade';
+    for (const object of doc.objects) {
+        const v = vars.get(object.id);
+        if (object.type === 'point') {
+            points.push(`${js(object.name)}: { x: ${num(object.x)}, y: ${num(object.y)} }`);
+            continue;
+        }
+        create.push('', `// ${object.name}`, ...createLines(object, v), ...displayLines(object, v));
+        if (physics && object.body && object.body !== 'none') {
+            create.push(...bodyLines(object, v));
+            (object.body === 'static' ? staticBodies : dynamicBodies).push(v);
+        }
+        if (object.scope === 'class' || object.scope === 'public') {
+            fields.push([v, PHASER_TYPES[object.type]]);
+            assignFields.push(`this.${v} = ${v};`);
+        }
+    }
+    create.push(...interactionLines(doc, project, vars));
+    create.push(...colliderLines(dynamicBodies, staticBodies));
+    if (points.length) {
+        create.push('', '// spawn points', `this.points = { ${points.join(', ')} };`);
+        fields.push(['points', 'Object<string, { x: number, y: number }>']);
+    }
+    create.push('', ...assignFields, '', 'this.events.emit("scene-awake");');
+
+    const indent = (lines, tabs) => lines.map((line) => (line ? '\t'.repeat(tabs) + line : '')).join('\n');
+    const fieldLines = fields.map(([name, type]) => `\t/** @type {${type}} */\n\t${name};`).join('\n');
+
+    const kept = [];
+    const keep = (text) => {
+        kept.push(text);
+        return '\u0000' + (kept.length - 1) + '\u0000';
+    };
+    const code = `${keep(blocks.head)}/* START OF COMPILED CODE */
+
+${settings.format === 'module' ? 'export default ' : ''}class ${cls} extends Phaser.Scene {
+
+	constructor() {
+		super(${js(cls)});
+
+		/* START-USER-CTR-CODE */${keep(blocks.constructor)}/* END-USER-CTR-CODE */
+	}
+
+	/** Loads the images and atlases this scene uses. */
+	editorPreload() {
+
+${indent(preloadLines(doc, atlases), 2)}
+	}
+
+	/** Builds the scene as laid out in Phaser Scene Editor. */
+	editorCreate() {
+
+${indent(create, 2)}
+	}
+
+${fieldLines}
+
+	/* START-USER-CODE */${keep(blocks.body)}/* END-USER-CODE */
+}
+
+/* END OF COMPILED CODE */${keep(blocks.tail)}`;
+
+    return reindent(code, settings).replace(/\u0000(\d+)\u0000/g, (match, idx) => kept[Number(idx)]);
+}
+
+function compileAction(rule, target, sceneNames) {
+    const value = rule.value;
+    switch (rule.action) {
+        case 'show': return `{ ${target}.visible = true; }`;
+        case 'hide': return `{ ${target}.visible = false; }`;
+        case 'toggle': return `{ ${target}.visible = !${target}.visible; }`;
+        case 'scene': return sceneNames.has(value) ? `this.scene.start(${js(sceneNames.get(value))})` : null;
+        case 'url': return value ? `window.open(${js(value)}, "_blank")` : null;
+        case 'log': return `console.log(${js(value ?? '')})`;
+        default: return null;
+    }
+}
+
+function pick(value, allowed) {
+    return allowed.includes(value) ? value : allowed[0];
+}
+
+function gameConfig(settings, size) {
+    const renderer = { auto: 'Phaser.AUTO', webgl: 'Phaser.WEBGL', canvas: 'Phaser.CANVAS' }[settings.renderer] || 'Phaser.AUTO';
+    const fps = Number(settings.fps);
+    const config = [
+        `type: ${renderer},`,
+        `width: ${settings.width || size.width},`,
+        `height: ${settings.height || size.height},`,
+        `backgroundColor: ${js(settings.backgroundColor || '#000000')},`,
+        'parent: "game-container",',
+    ];
+    if (settings.pixelArt) {
+        config.push('pixelArt: true,');
+    }
+    if (!settings.pixelArt && settings.antialias === false) {
+        config.push('antialias: false,');
+    }
+    if (!settings.pixelArt && settings.roundPixels) {
+        config.push('roundPixels: true,');
+    }
+    if (settings.disableContextMenu) {
+        config.push('disableContextMenu: true,');
+    }
+    if (fps && fps !== 60) {
+        config.push(`fps: { target: ${fps}, forceSetTimeOut: ${fps < 60} },`);
+    }
+    const scaleMode = pick(settings.scaleMode, ['FIT', 'ENVELOP', 'RESIZE', 'NONE']);
+    const autoCenter = pick(settings.autoCenter, ['CENTER_BOTH', 'CENTER_HORIZONTALLY', 'CENTER_VERTICALLY', 'NO_CENTER']);
+    config.push('scale: {', `\tmode: Phaser.Scale.${scaleMode},`, `\tautoCenter: Phaser.Scale.${autoCenter}`, '},');
+    if (settings.physics === 'arcade') {
+        config.push('physics: {', '\tdefault: "arcade",', '\tarcade: {',
+            `\t\tgravity: { x: ${num(settings.gravityX || 0)}, y: ${num(settings.gravityY || 0)} },`,
+            `\t\tdebug: ${Boolean(settings.physicsDebug)}`, '\t}', '},');
+    }
+    config.push('scene: scenes');
+
+    return config;
+}
+
+function compileMain(project, scenes, size) {
+    const settings = projectSettings(project);
+    const order = [...scenes].sort((a, b) => (b.name === project.startScene) - (a.name === project.startScene));
+    const classes = order.map((scene) => className(scene.name));
+    const config = gameConfig(settings, size);
+    const module = settings.format === 'module';
+    const code = `// Generated by Phaser Scene Editor - recreated on every export.
+// Change these values in the editor: Project > Project settings.
+${module ? '\n' + classes.map((cls) => `import ${cls} from "./scenes/${cls}.js";`).join('\n') + '\n' : ''}
+window.addEventListener("load", function () {
+
+	// ?scene=Name starts the game from that scene (the editor's Play button uses it).
+	const first = new URLSearchParams(window.location.search).get("scene");
+	const scenes = [${classes.join(', ')}];
+	scenes.sort((a, b) => (b.name === first) - (a.name === first));
+
+	const game = new Phaser.Game({
+${config.map((line) => '\t\t' + line).join('\n')}
+	});
+
+	window.game = game;
+});
+`;
+
+    return reindent(code, settings);
+}
+
+function compileIndex(project, scenes) {
+    const settings = projectSettings(project);
+    const module = settings.format === 'module';
+    const scripts = module ? '' : scenes.map((scene) => `<script src="scenes/${className(scene.name)}.js"></script>`).join('\n') + '\n';
+    const page = /^#[0-9a-f]{6}$/i.test(settings.pageBackground || '') ? settings.pageBackground : '#000000';
+
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>${project.name.replace(/[<>&"]/g, '')}</title>
+<style>
+	html, body { margin: 0; height: 100%; background: ${page}; overflow: hidden; }
+	#game-container { width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<div id="game-container"></div>
+<script src="lib/phaser.min.js"></script>
+${scripts}<script ${module ? 'type="module" ' : ''}src="main.js"></script>
+</body>
+</html>
+`;
+}
+
+module.exports = { compileScene, compileMain, compileIndex, className, extractUserBlocks, DEFAULT_SETTINGS, projectSettings };

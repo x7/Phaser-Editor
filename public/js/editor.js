@@ -7,6 +7,7 @@ import { prefs, onPrefs, prefsSections, resetPrefs, setPref, formControls, THEME
 import { SHORTCUTS, shortcutTable } from './shortcuts.js';
 import { SCENE_SIZES, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, className, emptyScene } from './shared.js';
 import { frameCanvas, resetFrames } from './frames.js';
+import { docs, highlight, openDoc, showScene, closeDoc, refreshDocs, DOC_ICONS } from './docs.js';
 
 const HISTORY_LIMIT = 300;
 const CLIPBOARD_KEY = 'pse:clipboard';
@@ -452,6 +453,7 @@ Object.assign(editor, {
         [this.assets, this.atlases] = await Promise.all([api.get(projectUrl() + '/assets'), api.get(projectUrl() + '/atlases')]);
         resetFrames();
         renderBlocks();
+        refreshDocs();
     },
 
     forgetReplaced(urls) {
@@ -755,18 +757,9 @@ Object.assign(editor, {
         }
     },
 
-    async openCodeFile(file) {
-        const res = await fetch(projectFileUrl('export/' + file), { cache: 'no-store' });
-        if (!res.ok) {
-            this.setStatus('Could not read export/' + file, 'error');
-            return;
-        }
-        this.showCode('export/' + file, await res.text(), this.isDirty() && /^scenes\//.test(file) ? 'Unsaved changes are not in this file yet. Save (Ctrl+S) to update it.' : null);
-    },
-
     async loadCodeFiles() {
         this.codeFiles = await api.get(projectUrl() + '/code').catch(() => []);
-        renderFiles();
+        refreshDocs();
     },
 
     async uploadFiles(files, dropPoint) {
@@ -880,9 +873,10 @@ function sceneMenu(scene) {
 
 function sceneItem(scene, className, ...children) {
     const item = h('div', {
-        class: className + (scene.name === editor.active ? ' active' : ''),
+        class: className + (scene.name === editor.active && !docs.active ? ' active' : ''),
         title: `${scene.name} - ${scene.width}×${scene.height}`,
         onclick: () => {
+            showScene();
             if (scene.name !== editor.active) {
                 editor.openScene(scene.name);
             }
@@ -897,12 +891,33 @@ function sceneItem(scene, className, ...children) {
     return item;
 }
 
+function docTab(doc) {
+    const close = h('button', { class: 'tab-close', title: 'Close', onclick: (event) => {
+        event.stopPropagation();
+        closeDoc(doc.id);
+    } }, icon('close'));
+    const tab = h('div', { class: 'tab doc-tab' + (docs.active === doc.id ? ' active' : ''), title: doc.path, onclick: () => openDoc(doc.kind, doc.path, doc.title) },
+        icon(DOC_ICONS[doc.kind]), h('span', {}, doc.title), close);
+    tab.addEventListener('auxclick', (event) => {
+        if (event.button === 1) {
+            closeDoc(doc.id);
+        }
+    });
+
+    return tab;
+}
+
 function renderTabs() {
-    $('#tabs').replaceChildren(...editor.project.scenes.map((scene) => sceneItem(scene, 'tab',
+    const scenes = editor.project.scenes.map((scene) => sceneItem(scene, 'tab',
         scene.name === editor.project.startScene ? icon('star', 'start-star') : icon('scene'),
         h('span', {}, scene.name),
-        h('span', { class: 'dot' + (editor.isDirty(scene.name) ? ' dirty' : '') }))));
+        h('span', { class: 'dot' + (editor.isDirty(scene.name) ? ' dirty' : '') })));
+    $('#tabs').replaceChildren(...scenes, ...(docs.open.length ? [h('span', { class: 'tab-sep' })] : []), ...docs.open.map(docTab));
     renderFiles();
+}
+
+function fileRow(kind, path, title, ...children) {
+    return h('div', { class: 'file' + (docs.active === kind + ':' + path ? ' active' : ''), title: path + ' - click to open', onclick: () => openDoc(kind, path, title) }, ...children);
 }
 
 function renderFiles() {
@@ -912,15 +927,15 @@ function renderFiles() {
         scene.name === editor.project.startScene ? h('span', { class: 'file-tag', title: 'The game starts here' }, 'start') : null,
         h('span', { class: 'file-meta' }, `${scene.width}×${scene.height}`)));
     const base = projectFileUrl();
-    const images = editor.assets.map((asset) => h('div', { class: 'file', title: asset.name + ' - double-click to add it to the scene', ondblclick: () => editor.addImage(asset.url, editor.area.width / 2, editor.area.height / 2) },
+    const images = editor.assets.map((asset) => fileRow('image', asset.url, asset.name,
         h('span', { class: 'file-thumb' }, h('img', { src: base + asset.url, alt: '' })),
         h('span', { class: 'file-name' }, asset.name)));
-    const atlases = editor.atlases.map((atlas) => h('div', { class: 'file', title: atlas.url },
+    const atlases = editor.atlases.map((atlas) => fileRow('atlas', atlas.url, atlas.name,
         icon('template'),
         h('span', { class: 'file-name' }, atlas.name),
         h('span', { class: 'file-meta' }, atlas.missing.length ? 'page missing' : plural(atlas.frames.length, 'frame'))));
     const assets = [...images, ...atlases];
-    const code = (editor.codeFiles || []).map((file) => h('div', { class: 'file', title: 'export/' + file.path + ' - click to view', onclick: () => editor.openCodeFile(file.path) },
+    const code = (editor.codeFiles || []).map((file) => fileRow('code', file.path, file.path.split('/').pop(),
         icon('code'),
         h('span', { class: 'file-name' }, file.path.replace(/\.\w+$/, ''), h('span', { class: 'ext' }, file.path.match(/\.\w+$/)[0])),
         h('span', { class: 'file-meta' }, relativeTime(file.modified))));
@@ -1416,6 +1431,9 @@ function commandKey(event, key) {
 }
 
 function plainKey(event) {
+    if (docs.active && event.key !== '?') {
+        return;
+    }
     const step = event.shiftKey ? prefs().nudge || 10 : 1;
     const actions = {
         g: () => toggleView('#grid-toggle'),
@@ -1457,25 +1475,11 @@ function bindKeyboard() {
     });
 }
 
-function highlight(code) {
-    const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const pattern = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|("(?:\\.|[^"\\])*")|\b(class|extends|constructor|super|const|let|new|this|return|true|false|null)\b|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_$][\w$]*)(?=\()/g;
-    let result = '';
-    let last = 0;
-    for (const match of code.matchAll(pattern)) {
-        result += escape(code.slice(last, match.index));
-        const [text, comment, string, keyword, number, call] = match;
-        const kind = comment ? 'c' : string ? 's' : keyword ? 'k' : number ? 'n' : call ? 'f' : '';
-        result += `<span class="${kind}">${escape(text)}</span>`;
-        last = match.index + text.length;
-    }
-
-    return result + escape(code.slice(last));
-}
 
 editor.renderTabs = renderTabs;
 editor.showProjectSettings = showProjectSettings;
 editor.updateSaveState = updateSaveState;
+editor.renderTabs = renderTabs;
 window.editor = editor;
 editor.init().catch((error) => {
     console.error(error);

@@ -477,6 +477,20 @@ body.editor { display: grid; grid-template-rows: 48px minmax(0, 1fr) 26px; heigh
 .tab .dot { width: 6px; height: 6px; border-radius: 50%; }
 .tab .dot.dirty { background: var(--accent); }
 .start-star { color: var(--accent); }
+.tab-sep { width: 1px; height: 16px; margin: 0 6px; background: var(--line); flex: none; }
+.tab-close { display: grid; place-items: center; width: 18px; height: 18px; margin-right: -4px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--faint); cursor: pointer; }
+.tab-close svg { width: 11px; height: 11px; }
+.tab-close:hover { background: var(--hover-strong); color: var(--text); }
+.center { position: relative; }
+.doc-view { position: absolute; top: 40px; left: 6px; right: 6px; bottom: 6px; z-index: 5; display: flex; flex-direction: column; border-radius: 7px; background: var(--code-bg); overflow: hidden; }
+.doc-bar { display: flex; align-items: center; gap: 8px; height: 40px; flex: none; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line-soft); background: var(--pane-2); }
+.doc-bar svg { width: 14px; height: 14px; color: var(--muted); }
+.doc-path { font: 12px var(--mono); color: var(--muted); }
+.doc-note { color: var(--faint); font-size: 12px; }
+.doc-code { flex: 1; max-height: none; border-radius: 0; background: transparent; }
+.doc-stage { flex: 1; display: grid; place-items: center; overflow: auto; padding: 24px; background: conic-gradient(var(--checker-a) 25%, var(--checker-b) 0 50%, var(--checker-a) 0 75%, var(--checker-b) 0) 0 0 / 16px 16px; }
+.doc-stage img { max-width: 100%; max-height: 100%; box-shadow: 0 0 0 1px var(--line); }
+.doc-frames { padding: 14px; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 
 .viewport { position: relative; flex: 1; overflow: hidden; min-height: 0; margin: 0 6px 6px; border-radius: 7px; background-color: var(--viewport-color); }
 .viewport.bg-checker { background-image: conic-gradient(rgba(255, 255, 255, 0.025) 25%, transparent 0 50%, rgba(255, 255, 255, 0.025) 0 75%, transparent 0); background-size: 24px 24px; }

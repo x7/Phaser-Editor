@@ -7,6 +7,8 @@ const OBJECT_DEPTH = 10;
 const OVERLAY_DEPTH = 1e6;
 const HANDLE = 10;
 const HALO = 0x000000;
+// redraw at least this often even when nothing seems to change, just in case
+const IDLE_REDRAW_MS = 1000;
 const ROTATE_OFFSET = 26;
 const ARROW_LENGTH = 70;
 const MIN_ZOOM = 0.1;
@@ -122,6 +124,27 @@ export function selectionIncludes(selection, target) {
     return sameSelection(selection, target);
 }
 
+// everything about a game object that changes how it looks
+function viewKey(view) {
+    return [
+        view.type, view.x, view.y, view.scaleX, view.scaleY, view.rotation, view.alpha, view.visible, view.depth,
+        view.originX, view.originY, view.flipX, view.flipY, view.tintTopLeft, view.width, view.height,
+        view.texture && view.texture.key, view.frame && view.frame.name,
+        view.fillColor, view.fillAlpha, view.strokeColor, view.strokeAlpha, view.lineWidth, view.isFilled, view.isStroked,
+        view.text, view.style && JSON.stringify(view.style.toJSON()),
+        view.commandBuffer && view.commandBuffer.join(' '),
+    ].join(',');
+}
+
+function addViews(list, parts) {
+    for(const view of list) {
+        parts.push(viewKey(view));
+        if(view.list) {
+            addViews(view.list, parts);
+        }
+    }
+}
+
 export class Viewport {
     constructor(element, editor) {
         this.element = element;
@@ -133,6 +156,7 @@ export class Viewport {
         this.pendingPointer = null;
         this.spaceHeld = false;
         this.capturing = false;
+        this.textureVersion = 0;
         this.ready = new Promise((resolve) => {
             this.resolveReady = resolve;
         });
@@ -157,10 +181,47 @@ export class Viewport {
             banner: false,
             disableContextMenu: true,
             scale: { mode: Phaser.Scale.RESIZE, width: element.clientWidth, height: element.clientHeight },
-            render: { antialias: true, powerPreference: 'high-performance' },
+            render: { antialias: true, powerPreference: 'default' },
             scene: EditorScene,
         });
         this.bindDomEvents();
+        this.renderOnlyChanges();
+    }
+
+    // phaser redraws every frame by default, which kept the gpu busy on a scene nobody was touching.
+    // skip the draw when nothing visible changed since the last one, the canvas keeps the old frame
+    renderOnlyChanges() {
+        const game = this.game;
+        const renderer = game.renderer;
+        let lastKey = '';
+        let lastDraw = 0;
+        let draw = true;
+        game.events.on('poststep', (time) => {
+            const key = this.scene ? this.frameKey() : '';
+            draw = !this.scene || this.capturing || key !== lastKey || time - lastDraw > IDLE_REDRAW_MS;
+            if(draw) {
+                lastKey = key;
+                lastDraw = time;
+            }
+        });
+        for(const name of ['preRender', 'postRender']) {
+            const original = renderer[name].bind(renderer);
+            renderer[name] = (...args) => (draw ? original(...args) : undefined);
+        }
+
+        const render = game.scene.render.bind(game.scene);
+        game.scene.render = (...args) => (draw ? render(...args) : undefined);
+        game.textures.on('addtexture', () => this.textureVersion++);
+        game.textures.on('removetexture', () => this.textureVersion++);
+        game.scale.on('resize', () => this.textureVersion++);
+    }
+
+    frameKey() {
+        const cam = this.camera;
+        const parts = [cam.scrollX, cam.scrollY, cam.zoom, cam.width, cam.height, this.textureVersion];
+        addViews(this.scene.children.list, parts);
+
+        return parts.join(',');
     }
 
     onCreate(scene) {

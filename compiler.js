@@ -20,12 +20,10 @@ const DEFAULT_BLOCKS = {
 	// Write your code here
 
 	preload() {
-
 		this.editorPreload();
 	}
 
 	create() {
-
 		this.editorCreate();
 	}
 
@@ -68,7 +66,8 @@ function js(value) {
 }
 
 function num(value) {
-    return String(Math.round(Number(value) * 1000) / 1000);
+    // 6 places keeps imported scales exact without printing float noise like 0.30000000000000004
+    return String(Math.round(Number(value) * 1e6) / 1e6);
 }
 
 function hexColor(value) {
@@ -326,7 +325,6 @@ function compileScene(project, scene, doc, previous, atlases = {}) {
     const code = `${keep(blocks.head)}/* START OF COMPILED CODE */
 
 ${settings.format === 'module' ? 'export default ' : ''}class ${cls} extends Phaser.Scene {
-
 	constructor() {
 		super(${js(cls)});
 
@@ -335,13 +333,11 @@ ${settings.format === 'module' ? 'export default ' : ''}class ${cls} extends Pha
 
 	/** Loads the images and atlases this scene uses. */
 	editorPreload() {
-
 ${indent(preloadLines(doc, atlases), 2)}
 	}
 
 	/** Builds the scene as laid out in Phaser Scene Editor. */
 	editorCreate() {
-
 ${indent(create, 2)}
 	}
 
@@ -420,7 +416,6 @@ function compileMain(project, scenes, size) {
 // Change these values in the editor: Project > Project settings.
 ${module ? '\n' + classes.map((cls) => `import ${cls} from "./scenes/${cls}.js";`).join('\n') + '\n' : ''}
 window.addEventListener("load", function () {
-
 	// ?scene=Name starts the game from that scene (the editor's Play button uses it).
 	const first = new URLSearchParams(window.location.search).get("scene");
 	const scenes = [${classes.join(', ')}];

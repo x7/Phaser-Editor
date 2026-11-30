@@ -113,6 +113,16 @@ Object.assign(editor, {
         }
     },
 
+    // an imported Phaser Editor scene comes back with a new size, its doc needs reading again
+    metaChangedOnDisk(scene) {
+        const mine = this.sceneMeta(scene.name);
+        if(!mine || this.isDirty(scene.name)) {
+            return false;
+        }
+
+        return JSON.stringify(mine) !== JSON.stringify(scene);
+    },
+
     async assetsChangedOnDisk(before, after) {
         const now = new Map(after);
         const touched = before.filter(([file, stamp]) => now.get(file) !== stamp).map(([file]) => 'assets/' + file);
@@ -128,11 +138,12 @@ Object.assign(editor, {
         const names = disk.scenes.map((scene) => scene.name);
         const added = names.filter((name) => !this.scenes.has(name));
         const removed = [...this.scenes.keys()].filter((name) => !names.includes(name));
-        if(!added.length && !removed.length && disk.startScene === this.project.startScene) {
+        const reloaded = disk.scenes.filter((scene) => this.metaChangedOnDisk(scene)).map((scene) => scene.name);
+        if(!added.length && !removed.length && !reloaded.length && disk.startScene === this.project.startScene) {
             return;
         }
 
-        await Promise.all(added.map(async (name) => {
+        await Promise.all([...added, ...reloaded].map(async (name) => {
             this.scenes.set(name, newSceneState(normalizeDoc(await api.get(sceneUrl(name)))));
         }));
         for(const name of removed) {
@@ -143,6 +154,10 @@ Object.assign(editor, {
         this.project.startScene = disk.startScene;
         if(removed.includes(this.active)) {
             await this.openScene(names[0]);
+        }
+
+        if(reloaded.includes(this.active)) {
+            await this.openScene(this.active);
         }
 
         renderTabs();

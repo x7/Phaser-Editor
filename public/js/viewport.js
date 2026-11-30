@@ -5,7 +5,8 @@ import { DEFAULT_BACKGROUND } from './shared.js';
 
 const OBJECT_DEPTH = 10;
 const OVERLAY_DEPTH = 1e6;
-const HANDLE = 8;
+const HANDLE = 10;
+const HALO = 0x000000;
 const ROTATE_OFFSET = 26;
 const ARROW_LENGTH = 70;
 const MIN_ZOOM = 0.1;
@@ -95,6 +96,19 @@ export function sameSelection(a, b) {
     }
 
     return a.id === b.id;
+}
+
+// hidden, or so transparent the game never shows it (cpps style 0.001 alpha triggers)
+// strokes twice, a dark halo under the colour, so lines stay readable on busy art
+function haloStroke(graphics, width, color, zoom, draw) {
+    graphics.lineStyle(width + 3 / zoom, HALO, 0.65);
+    draw();
+    graphics.lineStyle(width, color, 1);
+    draw();
+}
+
+export function isHidden(object) {
+    return object.visible === false || (object.alpha ?? 1) <= 0.01;
 }
 
 export function selectionIncludes(selection, target) {
@@ -403,7 +417,7 @@ export class Viewport {
         view.setPosition(object.x, object.y);
         view.setDepth(OBJECT_DEPTH + index);
         view.setAngle(object.angle || 0);
-        view.setVisible(object.visible !== false && this.editingId !== object.id);
+        view.setVisible(!isHidden(object) && this.editingId !== object.id);
         if (object.type === 'point') {
             view.label.setText(object.name);
             view.setScale(1 / this.camera.zoom);
@@ -481,7 +495,7 @@ export class Viewport {
 
     hitsObject(object, x, y) {
         const inverse = invert(this.objectMatrix(object));
-        if (object.locked || object.visible === false || !inverse) {
+        if (object.locked || isHidden(object) || !inverse) {
             return false;
         }
         const local = apply(inverse, x, y);
@@ -1002,7 +1016,7 @@ export class Viewport {
                 return;
             }
             const ids = this.editor.doc.objects.filter((object) => {
-                if (object.locked || object.visible === false) {
+                if (object.locked || isHidden(object)) {
                     return false;
                 }
                 const bounds = this.worldBounds({ kind: 'object', id: object.id });
@@ -1122,7 +1136,8 @@ export class Viewport {
         if (this.hover && !selectionIncludes(selection, this.hover)) {
             const frame = this.frameOf(this.hover);
             if (frame) {
-                graphics.lineStyle(1 / zoom, COLOR.hover, 0.55).strokePoints(vectors(frame.corners), true);
+                const corners = vectors(frame.corners);
+                haloStroke(graphics, 1.5 / zoom, COLOR.hover, zoom, () => graphics.strokePoints(corners, true));
             }
         }
         const many = selection && selection.kind === 'objects';
@@ -1182,8 +1197,8 @@ export class Viewport {
             return null;
         }
         const points = vectors(frame.corners);
-        this.overlay.lineStyle(1.5 / this.camera.zoom, COLOR.select, 1).strokePoints(points, true);
-        this.overlay.fillStyle(COLOR.select, 0.06).fillPoints(points, true);
+        this.overlay.fillStyle(COLOR.select, 0.08).fillPoints(points, true);
+        haloStroke(this.overlay, 2.5 / this.camera.zoom, COLOR.select, this.camera.zoom, () => this.overlay.strokePoints(points, true));
 
         return frame;
     }
@@ -1193,13 +1208,16 @@ export class Viewport {
         const zoom = this.camera.zoom;
         const len = ARROW_LENGTH / zoom;
         const head = 9 / zoom;
-        const width = 2.5 / zoom;
-        graphics.lineStyle(width, COLOR.x, 1).lineBetween(origin.x, origin.y, origin.x + len, origin.y);
-        graphics.fillStyle(COLOR.x, 1).fillTriangle(origin.x + len + head, origin.y, origin.x + len, origin.y - head / 1.8, origin.x + len, origin.y + head / 1.8);
-        graphics.lineStyle(width, COLOR.y, 1).lineBetween(origin.x, origin.y, origin.x, origin.y + len);
-        graphics.fillStyle(COLOR.y, 1).fillTriangle(origin.x, origin.y + len + head, origin.x - head / 1.8, origin.y + len, origin.x + head / 1.8, origin.y + len);
-        const square = 10 / zoom;
-        graphics.fillStyle(COLOR.free, 0.9).fillRect(origin.x - square / 2, origin.y - square / 2, square, square);
+        const width = 3 / zoom;
+        const tipX = [origin.x + len + head, origin.y, origin.x + len, origin.y - head / 1.8, origin.x + len, origin.y + head / 1.8];
+        const tipY = [origin.x, origin.y + len + head, origin.x - head / 1.8, origin.y + len, origin.x + head / 1.8, origin.y + len];
+        const square = 11 / zoom;
+        haloStroke(graphics, width, COLOR.x, zoom, () => graphics.lineBetween(origin.x, origin.y, origin.x + len, origin.y).strokeTriangle(...tipX));
+        graphics.fillStyle(COLOR.x, 1).fillTriangle(...tipX);
+        haloStroke(graphics, width, COLOR.y, zoom, () => graphics.lineBetween(origin.x, origin.y, origin.x, origin.y + len).strokeTriangle(...tipY));
+        graphics.fillStyle(COLOR.y, 1).fillTriangle(...tipY);
+        graphics.lineStyle(3 / zoom, HALO, 0.55).strokeRect(origin.x - square / 2, origin.y - square / 2, square, square);
+        graphics.fillStyle(COLOR.free, 1).fillRect(origin.x - square / 2, origin.y - square / 2, square, square);
     }
 
     drawGizmo(selection) {
@@ -1209,14 +1227,16 @@ export class Viewport {
             return;
         }
         const zoom = this.camera.zoom;
-        const line = 1.5 / zoom;
+        const line = 2 / zoom;
         const object = this.editor.objectById(selection.id);
 
         const size = 5 / zoom;
-        graphics.lineStyle(line, COLOR.origin, 1);
-        graphics.strokeCircle(frame.origin.x, frame.origin.y, size);
-        graphics.lineBetween(frame.origin.x - size * 1.8, frame.origin.y, frame.origin.x + size * 1.8, frame.origin.y);
-        graphics.lineBetween(frame.origin.x, frame.origin.y - size * 1.8, frame.origin.x, frame.origin.y + size * 1.8);
+        const { x, y } = frame.origin;
+        haloStroke(graphics, line, COLOR.origin, zoom, () => {
+            graphics.strokeCircle(x, y, size);
+            graphics.lineBetween(x - size * 1.8, y, x + size * 1.8, y);
+            graphics.lineBetween(x, y - size * 1.8, x, y + size * 1.8);
+        });
 
         if (object && object.locked) {
             return;
@@ -1229,13 +1249,25 @@ export class Viewport {
             return;
         }
         const handle = HANDLE / zoom;
-        graphics.lineStyle(line, COLOR.select, 1).lineBetween(frame.top.x, frame.top.y, frame.rotate.x, frame.rotate.y);
+        const knob = handle / 1.5;
+        haloStroke(graphics, line, COLOR.select, zoom, () => graphics.lineBetween(frame.top.x, frame.top.y, frame.rotate.x, frame.rotate.y));
+        // white handles with an accent edge and a dark halo, readable on light and dark art alike
+        const drawHandles = () => {
+            for(const corner of frame.corners) {
+                graphics.strokeRect(corner.x - handle / 2, corner.y - handle / 2, handle, handle);
+            }
+
+            graphics.strokeCircle(frame.rotate.x, frame.rotate.y, knob);
+        };
+        graphics.lineStyle(line + 3 / zoom, HALO, 0.65);
+        drawHandles();
         graphics.fillStyle(0xffffff, 1);
-        for (const corner of frame.corners) {
+        for(const corner of frame.corners) {
             graphics.fillRect(corner.x - handle / 2, corner.y - handle / 2, handle, handle);
-            graphics.strokeRect(corner.x - handle / 2, corner.y - handle / 2, handle, handle);
         }
-        graphics.fillCircle(frame.rotate.x, frame.rotate.y, handle / 1.5);
-        graphics.strokeCircle(frame.rotate.x, frame.rotate.y, handle / 1.5);
+
+        graphics.fillCircle(frame.rotate.x, frame.rotate.y, knob);
+        graphics.lineStyle(line, COLOR.select, 1);
+        drawHandles();
     }
 }

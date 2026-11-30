@@ -35,6 +35,8 @@ Every project is a folder inside `projects/`, next to the editor. Each scene is 
 
 The editor keeps an eye on the project folder while it's open. Copy a `.scene` from another project into `scenes`, drop images or atlases into `assets`, or add your own `.js` files anywhere in `export` and they show up within a second or two. Delete them and they disappear. A `.scene` file remembers its size and background, so copying one between projects keeps it the way it was.
 
+Scenes made in the real Phaser Editor can be brought over the same way. Copy the atlases and images the scene uses into `assets` first, then drop its `.scene` file into `scenes`. The editor converts it on the spot (images, sprites, arcade sprites, rectangles, ellipses, text and bitmap text, with containers flattened) and keeps the untouched original next to it as `.scene.original`. Objects the game keeps invisible, like the 0.001 alpha rectangles cpps uses as hit areas, are hidden in the scene view just like hidden objects, but stay in the Outline so you can still select and edit them.
+
 ## Using the editor
 
 Pick a tool from the toolbar and click or drag in the scene:

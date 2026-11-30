@@ -1,6 +1,6 @@
 import { $, h, icon, contextMenu } from './ui.js';
 import { editor, TYPE_LETTERS, rulesFor, projectFileUrl } from './state.js';
-import { selectionIncludes } from './viewport.js';
+import { selectionIncludes, isHidden } from './viewport.js';
 import { frameCanvas } from './frames.js';
 
 let signature = '';
@@ -53,7 +53,7 @@ function objectPic(object) {
 
 // what changes the thumbnail, so the outline knows to redraw it
 function picKey(object) {
-    return [object.asset, object.frame, object.fill, object.color].join(',');
+    return [object.asset, object.frame, object.fill, object.color, isHidden(object)].join(',');
 }
 
 function guides(depth) {
@@ -129,8 +129,9 @@ function bindReorder(row, object) {
 function objectRow(object) {
     const target = { kind: 'object', id: object.id };
     const hidden = object.visible === false;
+    const faded = isHidden(object);
     const row = h('div', {
-        class: 'row object-row' + (selectionIncludes(editor.selection, target) ? ' selected' : '') + (hidden ? ' dim' : ''),
+        class: 'row object-row' + (selectionIncludes(editor.selection, target) ? ' selected' : '') + (faded ? ' dim' : ''),
         draggable: 'true',
         onclick: (event) => (event.shiftKey || event.ctrlKey ? editor.toggleObjectSelection(object.id) : editor.select(target)),
         ondblclick: () => startRename(row, object),

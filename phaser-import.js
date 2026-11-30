@@ -1,0 +1,183 @@
+'use strict';
+
+const path = require('path');
+const { emptyScene, DEFAULT_BACKGROUND } = require('./public/js/shared.js');
+
+const SCOPES = { CLASS: 'class', PUBLIC: 'public' };
+const IMAGE_TYPES = new Set(['Image', 'Sprite', 'ArcadeImage', 'ArcadeSprite', 'TileSprite', 'NineSlice', 'ThreeSlice']);
+const ARCADE_TYPES = new Set(['ArcadeImage', 'ArcadeSprite']);
+const TEXT_TYPES = new Set(['Text', 'BitmapText']);
+const GROUP_TYPES = new Set(['Container', 'Layer']);
+
+// Phaser Editor files start with {"id": ..., "sceneType": ...}, ours with {"version": ...}
+function isPhaserEditorScene(head) {
+    return /"sceneType"\s*:/.test(head) && /"displayList"\s*:|"id"\s*:/.test(head);
+}
+
+function stem(file) {
+    return path.basename(file).replace(/\.[^.]+$/, '');
+}
+
+function textureAsset(texture, assets) {
+    if(!texture || !texture.key) {
+        return null;
+    }
+
+    const hasFrame = (atlas) => atlas.frames.some((frame) => frame.name === texture.frame);
+    const named = assets.atlases.filter((atlas) => stem(atlas.url) === texture.key);
+    const atlas = named.find(hasFrame) || assets.atlases.find(hasFrame) || named[0];
+    if(atlas) {
+        return { asset: atlas.url, frame: texture.frame };
+    }
+
+    const image = assets.images.find((item) => stem(item.url) === texture.key);
+    if(image) {
+        return { asset: image.url };
+    }
+
+    // a key with no frame can still be a frame of some atlas, e.g. "walking_trigger" -> "walking_trigger.png"
+    for(const item of assets.atlases) {
+        const frame = item.frames.find((entry) => entry.name === texture.key || stem(entry.name) === texture.key);
+        if(frame) {
+            return { asset: item.url, frame: frame.name };
+        }
+    }
+
+    return { asset: 'assets/' + texture.key + '.png' };
+}
+
+function common(object, offset) {
+    return {
+        name: object.label || object.type,
+        x: (object.x ?? 0) + offset.x,
+        y: (object.y ?? 0) + offset.y,
+        angle: object.angle ?? 0,
+        alpha: object.alpha ?? 1,
+        visible: object.visible ?? true,
+        scope: SCOPES[object.scope] || 'local',
+        scaleX: 1,
+        scaleY: 1,
+    };
+}
+
+function imageObject(object, offset, assets) {
+    const texture = textureAsset(object.texture, assets);
+    if(!texture) {
+        return null;
+    }
+
+    const ret = {
+        ...common(object, offset),
+        type: 'image',
+        ...texture,
+        originX: object.originX ?? 0.5,
+        originY: object.originY ?? 0.5,
+        scaleX: object.scaleX ?? 1,
+        scaleY: object.scaleY ?? 1,
+        flipX: Boolean(object.flipX),
+        flipY: Boolean(object.flipY),
+        tint: typeof object.tintTopLeft === 'string' ? object.tintTopLeft : '#ffffff',
+    };
+    if(ARCADE_TYPES.has(object.type)) {
+        ret.body = 'dynamic';
+    }
+
+    return ret;
+}
+
+// our shapes have no scale or origin, so both get baked into size and position
+function shapeObject(object, offset) {
+    const width = (object.width ?? 128) * (object.scaleX ?? 1);
+    const height = (object.height ?? 128) * (object.scaleY ?? 1);
+    const ret = {
+        ...common(object, offset),
+        width,
+        height,
+    };
+    ret.x += (0.5 - (object.originX ?? 0.5)) * width;
+    ret.y += (0.5 - (object.originY ?? 0.5)) * height;
+
+    return {
+        ...ret,
+        type: object.type === 'Ellipse' ? 'ellipse' : 'rectangle',
+        fill: object.fillColor || '#ffffff',
+        fillAlpha: object.isFilled === false ? 0 : object.fillAlpha ?? 1,
+        stroke: object.strokeColor || '#ffffff',
+        strokeWidth: object.isStroked ? object.lineWidth ?? 1 : 0,
+    };
+}
+
+function textObject(object, offset) {
+    const bitmap = object.type === 'BitmapText';
+
+    return {
+        ...common(object, offset),
+        type: 'text',
+        text: object.text || '',
+        font: (bitmap ? object.font : object.fontFamily) || 'Arial',
+        fontSize: parseFloat(object.fontSize) || (bitmap ? 32 : 16),
+        color: object.color || '#ffffff',
+        stroke: object.stroke || '#000000',
+        strokeThickness: object.strokeThickness || 0,
+        align: object.align || 'left',
+        originX: object.originX ?? 0,
+        originY: object.originY ?? 0,
+        scaleX: object.scaleX ?? 1,
+        scaleY: object.scaleY ?? 1,
+    };
+}
+
+function convertObject(object, offset, assets) {
+    if(IMAGE_TYPES.has(object.type)) {
+        return imageObject(object, offset, assets);
+    }
+
+    if(TEXT_TYPES.has(object.type)) {
+        return textObject(object, offset);
+    }
+
+    if(object.type === 'Rectangle' || object.type === 'Ellipse') {
+        return shapeObject(object, offset);
+    }
+
+    return null;
+}
+
+// containers and layers are flattened, their children keep the parent's offset
+function collect(list, offset, assets, out) {
+    for(const object of list || []) {
+        if(GROUP_TYPES.has(object.type)) {
+            collect(object.list, { x: offset.x + (object.x ?? 0), y: offset.y + (object.y ?? 0) }, assets, out);
+            continue;
+        }
+
+        const converted = convertObject(object, offset, assets);
+        if(!converted) {
+            out.skipped[object.type || 'prefab'] = (out.skipped[object.type || 'prefab'] || 0) + 1;
+            continue;
+        }
+
+        out.objects.push(converted);
+    }
+}
+
+function convertPhaserScene(source, assets) {
+    const out = { objects: [], skipped: {} };
+    collect(source.displayList, { x: 0, y: 0 }, assets, out);
+    const objects = out.objects.map((object, idx) => ({ id: 'o' + (idx + 1), ...object }));
+    const settings = source.settings || {};
+
+    return {
+        doc: {
+            ...emptyScene(),
+            nextId: objects.length + 1,
+            objects,
+            width: settings.borderWidth || 800,
+            height: settings.borderHeight || 600,
+            background: DEFAULT_BACKGROUND,
+        },
+        skipped: out.skipped,
+    };
+}
+
+module.exports = { isPhaserEditorScene, convertPhaserScene };

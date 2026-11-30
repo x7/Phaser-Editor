@@ -6,6 +6,7 @@ const { execFile } = require('child_process');
 const { compileScene, compileMain, compileIndex, className, DEFAULT_SETTINGS } = require('./compiler');
 const { listTemplates, buildTemplate } = require('./templates');
 const { listAtlases } = require('./atlases');
+const { isPhaserEditorScene, convertPhaserScene } = require('./phaser-import');
 const { slugify, emptyScene, DEFAULT_BACKGROUND } = require('./public/js/shared.js');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -169,15 +170,61 @@ function upgradeOldScenes(folder) {
     }
 }
 
-// picks up .scene files that were added or deleted by hand
+function readHead(file, len = 400) {
+    const fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(len);
+    const read = fs.readSync(fd, buf, 0, len, 0);
+    fs.closeSync(fd);
+
+    return buf.toString('utf8', 0, read);
+}
+
+function importPhaserScene(directory, file, assets) {
+    const full = path.join(directory, 'scenes', file);
+    let source;
+    try {
+        source = JSON.parse(fs.readFileSync(full, 'utf8'));
+    } catch {
+        return null;
+    }
+
+    const { doc, skipped } = convertPhaserScene(source, assets);
+    fs.copyFileSync(full, full + '.original');
+    writeJson(full, doc);
+    if(Object.keys(skipped).length) {
+        console.log(`imported ${file}, skipped`, skipped);
+    }
+
+    return file.slice(0, -'.scene'.length);
+}
+
+// .scene files saved by Phaser Editor are converted to ours, the original stays next to it as .scene.original
+function importPhaserScenes(directory) {
+    const folder = path.join(directory, 'scenes');
+    const files = listFiles(folder, /\.scene$/).filter((file) => isPhaserEditorScene(readHead(path.join(folder, file))));
+    if(!files.length) {
+        return [];
+    }
+
+    const assets = { atlases: listAtlases(path.join(directory, 'assets')), images: looseImages(directory) };
+
+    return files.map((file) => importPhaserScene(directory, file, assets)).filter(Boolean);
+}
+
+function metaOnDisk(directory, name) {
+    return sceneMetaFrom(name, sceneTemplate(readSceneDoc(directory, name)));
+}
+
+// picks up .scene files that were added, deleted or imported by hand
 function syncScenes(directory, project) {
     const folder = path.join(directory, 'scenes');
     upgradeOldScenes(folder);
+    const imported = importPhaserScenes(directory);
     const names = listFiles(folder, /\.scene$/).map((file) => file.slice(0, -'.scene'.length)).filter((name) => SCENE_NAME.test(name));
     const known = new Set(project.scenes.map((scene) => scene.name));
-    const kept = project.scenes.filter((scene) => names.includes(scene.name));
-    const added = names.filter((name) => !known.has(name)).map((name) => sceneMetaFrom(name, sceneTemplate(readSceneDoc(directory, name))));
-    if(kept.length === project.scenes.length && !added.length) {
+    const kept = project.scenes.filter((scene) => names.includes(scene.name)).map((scene) => (imported.includes(scene.name) ? metaOnDisk(directory, scene.name) : scene));
+    const added = names.filter((name) => !known.has(name)).map((name) => metaOnDisk(directory, name));
+    if(kept.length === project.scenes.length && !added.length && !imported.length) {
         return project;
     }
 
@@ -361,7 +408,7 @@ function exportProject(slug) {
     fs.writeFileSync(path.join(out, 'README.txt'), [`${project.name} - exported by Phaser Scene Editor`, '', ...EXPORT_README].join('\n'));
 
     const keep = new Set(project.scenes.map((scene) => className(scene.name) + '.js'));
-    for (const file of fs.readdirSync(path.join(out, 'scenes')).filter((name) => !keep.has(name))) {
+    for (const file of fs.readdirSync(path.join(out, 'scenes')).filter((name) => name.endsWith('.js') && !keep.has(name))) {
         fs.renameSync(path.join(out, 'scenes', file), path.join(out, 'scenes', file + '.removed'));
     }
 

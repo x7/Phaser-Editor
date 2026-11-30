@@ -285,6 +285,9 @@ canvas.drawn { display: block; }
     cursor: text;
 }
 .project-button:hover { background: var(--hover-strong); }
+.crumb-home { height: 30px; display: flex; align-items: center; padding: 0 8px; border-radius: 7px; color: var(--muted); text-decoration: none; }
+.crumb-home:hover { color: var(--text); background: var(--hover-strong); }
+.crumb-sep { color: var(--faint); margin: 0 -2px; }
 .project-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 
 .tool-strip { display: flex; align-items: center; gap: 2px; margin-left: 12px; padding: 3px; border-radius: 9px; background: var(--pane); }
@@ -587,6 +590,31 @@ body.editor { display: grid; grid-template-rows: 48px minmax(0, 1fr) 26px; heigh
 .glyph.scene { background: var(--accent-soft); color: var(--accent); }
 .row .name { overflow: hidden; text-overflow: ellipsis; }
 .row.scene-row { font-weight: 600; padding-left: 4px; }
+.row.object-row, .row.scene-row { height: calc(var(--row-h) + 14px); }
+.row .row-pic {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--field);
+    box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.row .row-pic.image {
+    background-color: var(--field);
+    background-image: conic-gradient(var(--hover-strong) 25%, transparent 0 50%, var(--hover-strong) 0 75%, transparent 0);
+    background-size: 10px 10px;
+}
+.row .row-pic img, .row .row-pic canvas { max-width: 30px; max-height: 30px; object-fit: contain; image-rendering: auto; }
+.row .row-pic .glyph { width: 22px; height: 22px; font-size: 11px; }
+.row .pic-shape { width: 22px; height: 16px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.row .pic-shape.round { width: 20px; height: 20px; border-radius: 50%; }
+.row .pic-text { font: 700 14px var(--sans); text-shadow: 0 0 2px rgba(0, 0, 0, 0.6); }
+.row .kind { flex: none; color: var(--faint); font-size: 11px; }
+.row.selected .row-pic { box-shadow: inset 0 0 0 1px var(--accent); }
+.row.dim .row-pic { opacity: 0.45; }
 .row .flags { margin-left: auto; display: flex; align-items: center; }
 .row .flag {
     display: grid;

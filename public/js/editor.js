@@ -70,6 +70,85 @@ Object.assign(editor, {
         }
         setInterval(() => renderOutline(false), 700);
         setInterval(() => inspector.refreshValues(), 250);
+        this.disk = await api.get(projectUrl() + '/watch');
+        setInterval(() => this.checkDisk(), 1500);
+    },
+
+    // anything here that changes the scene list bumps this, so a disk check that raced it gets ignored
+    async projectCall(method, url, body) {
+        this.projectEdits = (this.projectEdits || 0) + 1;
+        try {
+            return await api.send(method, url, body);
+        } finally {
+            this.projectEdits++;
+        }
+    },
+
+    async checkDisk() {
+        if(document.hidden || this.checkingDisk) {
+            return;
+        }
+
+        this.checkingDisk = true;
+        const edits = this.projectEdits;
+        const disk = await api.get(projectUrl() + '/watch').catch(() => null);
+        this.checkingDisk = false;
+        if(!disk) {
+            return;
+        }
+
+        const before = this.disk;
+        this.disk = disk;
+        if(JSON.stringify(disk.code) !== JSON.stringify(before.code)) {
+            this.codeFiles = disk.code;
+            refreshDocs();
+        }
+
+        if(JSON.stringify(disk.assets) !== JSON.stringify(before.assets)) {
+            await this.assetsChangedOnDisk(before.assets, disk.assets);
+        }
+
+        if(edits === this.projectEdits) {
+            await this.scenesChangedOnDisk(disk);
+        }
+    },
+
+    async assetsChangedOnDisk(before, after) {
+        const now = new Map(after);
+        const touched = before.filter(([file, stamp]) => now.get(file) !== stamp).map(([file]) => 'assets/' + file);
+        if(touched.length) {
+            this.forgetReplaced(touched);
+        }
+
+        await this.loadAssets();
+        this.viewport.syncObjects(this.doc);
+    },
+
+    async scenesChangedOnDisk(disk) {
+        const names = disk.scenes.map((scene) => scene.name);
+        const added = names.filter((name) => !this.scenes.has(name));
+        const removed = [...this.scenes.keys()].filter((name) => !names.includes(name));
+        if(!added.length && !removed.length && disk.startScene === this.project.startScene) {
+            return;
+        }
+
+        await Promise.all(added.map(async (name) => {
+            this.scenes.set(name, newSceneState(normalizeDoc(await api.get(sceneUrl(name)))));
+        }));
+        for(const name of removed) {
+            this.scenes.delete(name);
+        }
+
+        this.project.scenes = disk.scenes;
+        this.project.startScene = disk.startScene;
+        if(removed.includes(this.active)) {
+            await this.openScene(names[0]);
+        }
+
+        renderTabs();
+        const list = (items) => items.join(', ');
+        const notes = [added.length ? 'Found ' + list(added) : '', removed.length ? list(removed) + ' deleted on disk' : ''];
+        this.setStatus(notes.filter(Boolean).join(' · '));
     },
 
     sceneMeta(name) {
@@ -128,7 +207,7 @@ Object.assign(editor, {
     },
 
     async createScene(body) {
-        const scene = await api.send('POST', projectUrl() + '/scenes', body);
+        const scene = await this.projectCall('POST', projectUrl() + '/scenes', body);
         this.project.scenes.push(scene);
         this.scenes.set(scene.name, newSceneState(normalizeDoc({})));
         await this.openScene(scene.name);
@@ -181,7 +260,7 @@ Object.assign(editor, {
             return;
         }
         const scenes = this.project.scenes.map((scene) => (scene.name === meta.name ? { ...scene, ...values } : scene));
-        Object.assign(this.project, await api.send('PUT', projectUrl(), { scenes }));
+        Object.assign(this.project, await this.projectCall('PUT', projectUrl(), { scenes }));
         const updated = this.sceneMeta(this.active);
         Object.assign(this.area, { width: updated.width, height: updated.height, background: updated.background });
         this.viewport.drawArea();
@@ -207,7 +286,7 @@ Object.assign(editor, {
         }
         await this.saveAll(true);
         const scenes = this.project.scenes.map((scene) => (scene.name === name ? { ...scene, name: next, previousName: name } : scene));
-        const project = await api.send('PUT', projectUrl(), { scenes, startScene: this.project.startScene === name ? next : this.project.startScene });
+        const project = await this.projectCall('PUT', projectUrl(), { scenes, startScene: this.project.startScene === name ? next : this.project.startScene });
         Object.assign(this.project, project);
         const state = this.scenes.get(name);
         this.scenes.delete(name);
@@ -246,7 +325,7 @@ Object.assign(editor, {
         }
         const scenes = this.project.scenes.filter((scene) => scene.name !== name);
         const startScene = this.project.startScene === name ? scenes[0].name : this.project.startScene;
-        Object.assign(this.project, await api.send('PUT', projectUrl(), { scenes, startScene }));
+        Object.assign(this.project, await this.projectCall('PUT', projectUrl(), { scenes, startScene }));
         this.scenes.delete(name);
         if (this.active === name) {
             await this.openScene(this.project.scenes[0].name);
@@ -255,7 +334,7 @@ Object.assign(editor, {
     },
 
     async setStartScene(name) {
-        Object.assign(this.project, await api.send('PUT', projectUrl(), { startScene: name }));
+        Object.assign(this.project, await this.projectCall('PUT', projectUrl(), { startScene: name }));
         renderTabs();
         inspector.render();
         this.setStatus(name + ' is now the first scene the game starts with', 'ok');
@@ -263,7 +342,7 @@ Object.assign(editor, {
 
     async setProjectSettings(values) {
         const settings = { ...(this.project.settings || {}), ...values };
-        Object.assign(this.project, await api.send('PUT', projectUrl(), { settings }));
+        Object.assign(this.project, await this.projectCall('PUT', projectUrl(), { settings }));
         inspector.render();
         this.setStatus('Project settings saved - they apply when you play or export', 'ok');
     },
@@ -273,7 +352,7 @@ Object.assign(editor, {
         if (!name) {
             return;
         }
-        Object.assign(this.project, await api.send('PUT', projectUrl(), { name }));
+        Object.assign(this.project, await this.projectCall('PUT', projectUrl(), { name }));
         $('#project-name .project-name').textContent = this.project.name;
         document.title = this.project.name + ' - Phaser Scene Editor';
     },
@@ -1333,7 +1412,7 @@ function showProjectSettings(first) {
     const startSize = start ? `${start.width}×${start.height}` : 'the start scene';
     const save = async (close) => {
         const changed = Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== DEFAULT_SETTINGS[key]));
-        Object.assign(editor.project, await api.send('PUT', projectUrl(), { settings: changed }));
+        Object.assign(editor.project, await editor.projectCall('PUT', projectUrl(), { settings: changed }));
         close();
         inspector.render();
         editor.setStatus('Project settings saved - they apply when you play or export', 'ok');

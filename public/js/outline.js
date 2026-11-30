@@ -1,6 +1,7 @@
 import { $, h, icon, contextMenu } from './ui.js';
-import { editor, TYPE_LETTERS, rulesFor } from './state.js';
+import { editor, TYPE_LETTERS, rulesFor, projectFileUrl } from './state.js';
 import { selectionIncludes } from './viewport.js';
+import { frameCanvas } from './frames.js';
 
 let signature = '';
 let dragging = null;
@@ -22,6 +23,37 @@ function flag(name, on, title, run, extraClass = '') {
     });
 
     return button;
+}
+
+const TYPE_NAMES = { image: 'image', text: 'text', rectangle: 'rect', ellipse: 'ellipse', zone: 'zone', point: 'point' };
+
+function imagePic(object) {
+    const atlas = editor.atlasByUrl(object.asset);
+    const frame = atlas && atlas.frames.find((item) => item.name === object.frame);
+    if(frame) {
+        return frameCanvas(frame, 64);
+    }
+
+    return object.asset ? h('img', { src: projectFileUrl(object.asset), alt: '', draggable: 'false' }) : null;
+}
+
+const PICS = {
+    image: imagePic,
+    rectangle: (object) => h('span', { class: 'pic-shape', style: `background: ${object.fill}` }),
+    ellipse: (object) => h('span', { class: 'pic-shape round', style: `background: ${object.fill}` }),
+    text: (object) => h('span', { class: 'pic-text', style: `color: ${object.color}` }, 'Aa'),
+};
+
+function objectPic(object) {
+    const make = PICS[object.type];
+    const pic = make ? make(object) : null;
+
+    return h('span', { class: 'row-pic ' + object.type }, pic || h('span', { class: 'glyph ' + object.type }, TYPE_LETTERS[object.type]));
+}
+
+// what changes the thumbnail, so the outline knows to redraw it
+function picKey(object) {
+    return [object.asset, object.frame, object.fill, object.color].join(',');
 }
 
 function guides(depth) {
@@ -98,14 +130,15 @@ function objectRow(object) {
     const target = { kind: 'object', id: object.id };
     const hidden = object.visible === false;
     const row = h('div', {
-        class: 'row' + (selectionIncludes(editor.selection, target) ? ' selected' : '') + (hidden ? ' dim' : ''),
+        class: 'row object-row' + (selectionIncludes(editor.selection, target) ? ' selected' : '') + (hidden ? ' dim' : ''),
         draggable: 'true',
         onclick: (event) => (event.shiftKey || event.ctrlKey ? editor.toggleObjectSelection(object.id) : editor.select(target)),
         ondblclick: () => startRename(row, object),
     },
     guides(1), h('span', { class: 'twisty' }),
-    h('span', { class: 'glyph ' + object.type }, TYPE_LETTERS[object.type]),
+    objectPic(object),
     h('span', { class: 'name' }, object.name),
+    h('span', { class: 'kind' }, TYPE_NAMES[object.type]),
     ruleBadge(ruleCount('object', object.id)),
     h('span', { class: 'flags' },
         flag(object.locked ? 'lock' : 'unlock', object.locked, object.locked ? 'Unlock' : 'Lock (can\'t be clicked in the scene)', () => editor.toggleObjectFlag(object.id, 'locked')),
@@ -130,11 +163,11 @@ export function renderOutline(force) {
     const filter = $('#outline-filter').value.trim().toLowerCase();
     const doc = editor.doc;
     const rows = [{ key: '#scene', build: () => h('div', { class: 'row scene-row' + (editor.selection ? '' : ' selected'), onclick: () => editor.select(null) },
-        h('span', { class: 'twisty' }), h('span', { class: 'glyph scene' }, 'S'), h('span', { class: 'name' }, editor.active)) }];
+        h('span', { class: 'twisty' }), h('span', { class: 'row-pic scene' }, h('span', { class: 'glyph scene' }, 'S')), h('span', { class: 'name' }, editor.active)) }];
 
     const objects = doc.objects.slice().reverse().filter((object) => !filter || object.name.toLowerCase().includes(filter));
     for (const object of objects) {
-        rows.push({ key: 'o:' + object.id + ':' + object.name + object.locked + object.visible + ruleCount('object', object.id), build: () => objectRow(object) });
+        rows.push({ key: 'o:' + object.id + ':' + object.name + object.locked + object.visible + ruleCount('object', object.id) + picKey(object), build: () => objectRow(object) });
     }
 
     const next = rows.map((row) => row.key).join('|') + '#' + JSON.stringify(editor.selection) + '#' + editor.active;

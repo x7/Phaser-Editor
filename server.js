@@ -155,15 +155,58 @@ function saveProject(file, project) {
     return project;
 }
 
-// older projects saved scenes as .json
 function sceneFile(directory, name) {
-    const file = path.join(directory, 'scenes', name + '.scene');
-    const old = path.join(directory, 'scenes', name + '.json');
-    if (!fs.existsSync(file) && fs.existsSync(old)) {
-        fs.renameSync(old, file);
+    return path.join(directory, 'scenes', name + '.scene');
+}
+
+// older projects saved scenes as .json
+function upgradeOldScenes(folder) {
+    for(const file of listFiles(folder, /\.json$/)) {
+        const target = path.join(folder, file.replace(/\.json$/, '.scene'));
+        if(!fs.existsSync(target)) {
+            fs.renameSync(path.join(folder, file), target);
+        }
+    }
+}
+
+// picks up .scene files that were added or deleted by hand
+function syncScenes(directory, project) {
+    const folder = path.join(directory, 'scenes');
+    upgradeOldScenes(folder);
+    const names = listFiles(folder, /\.scene$/).map((file) => file.slice(0, -'.scene'.length)).filter((name) => SCENE_NAME.test(name));
+    const known = new Set(project.scenes.map((scene) => scene.name));
+    const kept = project.scenes.filter((scene) => names.includes(scene.name));
+    const added = names.filter((name) => !known.has(name)).map((name) => sceneMetaFrom(name, sceneTemplate(readSceneDoc(directory, name))));
+    if(kept.length === project.scenes.length && !added.length) {
+        return project;
     }
 
-    return file;
+    project.scenes = [...kept, ...added];
+    if(!project.scenes.length) {
+        writeJson(sceneFile(directory, 'Level'), emptyScene());
+        project.scenes.push(sceneMetaFrom('Level', sceneTemplate({})));
+    }
+
+    if(!project.scenes.some((scene) => scene.name === project.startScene)) {
+        project.startScene = project.scenes[0].name;
+    }
+
+    writeJson(path.join(directory, 'project.json'), project);
+
+    return project;
+}
+
+// a broken file shouldn't take the whole project down
+function readSceneDoc(directory, name) {
+    try {
+        return readJson(sceneFile(directory, name), emptyScene());
+    } catch {
+        return emptyScene();
+    }
+}
+
+function readProject(directory) {
+    return syncScenes(directory, readJson(path.join(directory, 'project.json')));
 }
 
 function thumbUrl(slug, directory, name) {
@@ -177,9 +220,9 @@ function thumbUrl(slug, directory, name) {
 
 function projectSummary(slug) {
     const directory = path.join(PROJECTS_DIR, slug);
-    const project = readJson(path.join(directory, 'project.json'));
+    const project = readProject(directory);
     const scenes = project.scenes.map((scene) => {
-        const doc = readJson(sceneFile(directory, scene.name), emptyScene());
+        const doc = readSceneDoc(directory, scene.name);
         return { ...scene, thumb: thumbUrl(slug, directory, scene.name), start: scene.name === project.startScene, objects: (doc.objects || []).length };
     });
     const first = scenes.find((scene) => scene.start) || scenes[0];
@@ -453,15 +496,52 @@ async function uploadAsset({ request, url, ctx }) {
     return { name, url: 'assets/' + name };
 }
 
+const EDITABLE = /\.(js|html|css|json|txt|md)$/i;
+const NOT_CODE = new Set(['lib', 'assets']);
+
+function walk(root, rel = '') {
+    if(!fs.existsSync(path.join(root, rel))) {
+        return [];
+    }
+
+    return fs.readdirSync(path.join(root, rel), { withFileTypes: true }).flatMap((entry) => {
+        const file = rel ? rel + '/' + entry.name : entry.name;
+        if(entry.isDirectory()) {
+            return NOT_CODE.has(file) || entry.name.startsWith('.') ? [] : walk(root, file);
+        }
+
+        return [file];
+    });
+}
+
+// files in folders first, like scenes/, then the ones at the top
+function codeOrder(a, b) {
+    const depth = b.split('/').length - a.split('/').length;
+
+    return depth || a.localeCompare(b);
+}
+
 function codeFiles(directory) {
     const out = path.join(directory, 'export');
-    const scenes = listFiles(path.join(out, 'scenes'), /\.js$/).map((file) => 'scenes/' + file);
-    const files = [...scenes, 'main.js', 'index.html', 'README.txt'].filter((file) => fs.existsSync(path.join(out, file)));
+    const files = walk(out).filter((file) => EDITABLE.test(file)).sort(codeOrder);
 
     return files.map((file) => ({ path: file, modified: fs.statSync(path.join(out, file)).mtime.toISOString() }));
 }
 
-const EDITABLE = /\.(js|html|css|json|txt|md)$/i;
+function fileStamps(folder) {
+    return listFiles(folder, /^[^.]/).map((file) => [file, Math.round(fs.statSync(path.join(folder, file)).mtimeMs)]);
+}
+
+function watchProject({ ctx }) {
+    const project = readProject(ctx.directory);
+
+    return {
+        scenes: project.scenes,
+        startScene: project.startScene,
+        assets: fileStamps(path.join(ctx.directory, 'assets')),
+        code: codeFiles(ctx.directory),
+    };
+}
 
 async function writeCodeFile({ request, parts, ctx }) {
     const rel = parts.slice(4).join('/');
@@ -484,7 +564,8 @@ async function reveal({ request, ctx }) {
 }
 
 const PROJECT_ROUTES = {
-    'GET ': ({ ctx }) => ({ slug: ctx.slug, ...readJson(ctx.projectFile) }),
+    'GET ': ({ ctx }) => ({ slug: ctx.slug, ...readProject(ctx.directory) }),
+    'GET watch': watchProject,
     'PUT ': updateProject,
     'DELETE ': ({ ctx }) => {
         fs.mkdirSync(TRASH_DIR, { recursive: true });
@@ -496,8 +577,12 @@ const PROJECT_ROUTES = {
     'POST scenes': addScene,
     'GET scenes/:name': ({ parts, ctx }) => readJson(sceneFile(ctx.directory, checkSceneName(parts[4])), emptyScene()),
     'PUT scenes/:name': async ({ request, parts, ctx }) => {
-        writeJson(sceneFile(ctx.directory, checkSceneName(parts[4])), await readJsonBody(request));
-        saveProject(ctx.projectFile, readJson(ctx.projectFile));
+        const name = checkSceneName(parts[4]);
+        const project = readJson(ctx.projectFile);
+        const meta = project.scenes.find((scene) => scene.name === name) || {};
+        // size and colour go in the file too, so a .scene copied into another project keeps them
+        writeJson(sceneFile(ctx.directory, name), { ...(await readJsonBody(request)), width: meta.width, height: meta.height, background: meta.background });
+        saveProject(ctx.projectFile, project);
 
         return { saved: true };
     },

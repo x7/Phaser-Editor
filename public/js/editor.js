@@ -241,7 +241,7 @@ Object.assign(editor, {
         if (this.project.scenes.length === 1) {
             return this.setStatus('A project needs at least one scene', 'error');
         }
-        if (!(await confirmDialog('Delete scene', `Delete the scene "${name}"? Its file is kept on disk as ${name}.json.deleted.`))) {
+        if (!(await confirmDialog('Delete scene', `Delete the scene "${name}"? Its file is kept on disk as ${name}.scene.deleted.`))) {
             return;
         }
         const scenes = this.project.scenes.filter((scene) => scene.name !== name);

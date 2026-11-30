@@ -31,7 +31,7 @@ Click **New project** and pick a starting point:
 * **Mobile menu** is a portrait menu sized for phones
 * **Pixel art** is a small 320×180 scene with crisp scaling
 
-Every project is a folder inside `projects/`, next to the editor.
+Every project is a folder inside `projects/`, next to the editor. Each scene is saved as its own `.scene` file in the project's `scenes` folder, the same way Phaser Editor does it, and the Files panel opens them as tabs.
 
 ## Using the editor
 

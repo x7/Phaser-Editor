@@ -155,8 +155,15 @@ function saveProject(file, project) {
     return project;
 }
 
+// older projects saved scenes as .json
 function sceneFile(directory, name) {
-    return path.join(directory, 'scenes', name + '.json');
+    const file = path.join(directory, 'scenes', name + '.scene');
+    const old = path.join(directory, 'scenes', name + '.json');
+    if (!fs.existsSync(file) && fs.existsSync(old)) {
+        fs.renameSync(old, file);
+    }
+
+    return file;
 }
 
 function thumbUrl(slug, directory, name) {

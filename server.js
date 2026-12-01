@@ -357,13 +357,22 @@ function cleanSettings(settings) {
     return ret;
 }
 
+function sceneFiles(directory, name) {
+    return [
+        sceneFile(directory, name),
+        path.join(directory, 'thumbs', name + '.png'),
+        path.join(directory, 'export', 'scenes', className(name) + '.js'),
+    ];
+}
+
 function applySceneChanges(directory, project, incoming) {
     const before = new Set(project.scenes.map((scene) => scene.name));
     const renamed = incoming.filter((scene) => scene.previousName && scene.previousName !== scene.name && before.has(scene.previousName));
-    for (const scene of renamed) {
-        renameIfExists(sceneFile(directory, scene.previousName), sceneFile(directory, scene.name));
-        renameIfExists(path.join(directory, 'thumbs', scene.previousName + '.png'), path.join(directory, 'thumbs', scene.name + '.png'));
+    for(const scene of renamed) {
+        const to = sceneFiles(directory, scene.name);
+        sceneFiles(directory, scene.previousName).forEach((from, idx) => renameIfExists(from, to[idx]));
     }
+
     const keep = new Set(incoming.flatMap((scene) => [scene.name, scene.previousName]));
     for (const name of [...before].filter((item) => !keep.has(item))) {
         renameIfExists(sceneFile(directory, name), sceneFile(directory, name) + '.deleted');

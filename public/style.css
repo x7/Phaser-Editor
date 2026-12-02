@@ -719,6 +719,7 @@ body.editor { display: grid; grid-template-rows: 48px minmax(0, 1fr) 26px; heigh
 .prop { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 8px; min-height: var(--prop-h); }
 .prop > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
 .prop .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.prop .pair.list-pair { grid-template-columns: minmax(0, 1fr) auto auto; }
 
 .input {
     display: flex;

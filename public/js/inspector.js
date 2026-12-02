@@ -46,7 +46,7 @@ export const inspector = {
     },
 
     refreshValues() {
-        const bindings = this.bindings.filter((binding) => document.activeElement !== binding.input);
+        const bindings = this.bindings.filter((binding) => document.activeElement !== binding.input && !binding.input.dataset.scrubbing);
         for (const binding of bindings) {
             const value = binding.get();
             if (binding.input.type === 'checkbox') {
@@ -76,22 +76,38 @@ export const inspector = {
         return section;
     },
 
-    scrubber(label, { get, set, live, step, places, title, axis, clamp }) {
+    scrubber(label, { get, set, live, step, places, title, axis, clamp, input }) {
         label.addEventListener('pointerdown', (event) => {
             event.preventDefault();
             label.setPointerCapture(event.pointerId);
             const startX = event.clientX;
             const startValue = Number(get()) || 0;
             const before = editor.snapshot();
+            let last = null;
             const move = (moveEvent) => {
                 const factor = moveEvent.shiftKey ? 10 : moveEvent.altKey ? 0.1 : 1;
-                (live || set)(clamp(round(startValue + (moveEvent.clientX - startX) * step * factor, places)));
+                const value = clamp(round(startValue + (moveEvent.clientX - startX) * step * factor, places));
+                if(live) {
+                    live(value);
+                    return;
+                }
+
+                // no live preview (scene size, grid): show the number now, apply once on release
+                last = value;
+                input.dataset.scrubbing = '1';
+                input.value = String(value);
             };
             const up = () => {
                 label.removeEventListener('pointermove', move);
                 label.removeEventListener('pointerup', up);
-                if (live) {
+                delete input.dataset.scrubbing;
+                if(live) {
                     editor.endChange(before, 'Change ' + (title || axis || 'value'));
+                    return;
+                }
+
+                if(last !== null && last !== startValue) {
+                    set(last);
                 }
             };
             label.addEventListener('pointermove', move);
@@ -123,7 +139,7 @@ export const inspector = {
             }
         });
         const label = h('span', { class: 'axis' + (axis === 'X' ? ' x' : axis === 'Y' ? ' y' : ''), title: 'Drag to change' }, axis || '');
-        this.scrubber(label, { ...opts, step, places, clamp });
+        this.scrubber(label, { ...opts, step, places, clamp, input });
 
         return h('div', { class: 'input' }, label, input);
     },
@@ -280,16 +296,63 @@ export const inspector = {
             h('div', {}, this.projectFacts()),
             h('div', { class: 'row-buttons' }, miniButton('Project settings…', () => editor.showProjectSettings())))));
 
+        panel.append(this.sceneListsSection(doc));
+
         const counts = [plural(doc.objects.length, 'object'), plural(doc.interactions.length, 'interaction')];
         panel.append(this.section('Contents', h('div', { class: 'hint' },
             h('div', {}, counts.filter(Boolean).join(' · ')),
             h('div', { class: 'row-buttons' }, miniButton('View generated code', () => editor.viewCode())))));
     },
 
+    alignSection(title) {
+        return this.section(title, h('div', { class: 'align-grid' }, ALIGNS.map(([mode, glyph, tip]) =>
+            h('button', { title: tip, onclick: () => editor.align(mode) }, glyph))));
+    },
+
+    sceneListsSection(doc) {
+        const rows = doc.lists.map((list) => {
+            const count = list.objects.filter((id) => editor.objectById(id)).length;
+            const rename = (value) => {
+                if(!editor.renameList(list.id, value)) {
+                    this.refreshValues();
+                }
+            };
+
+            return h('div', { class: 'prop' },
+                h('label', { title: 'this.' + list.name }, plural(count, 'object')),
+                h('div', { class: 'pair list-pair' },
+                    this.text({ get: () => list.name, set: rename }),
+                    miniButton('Select', () => editor.selectList(list.id), { title: 'Select everything in ' + list.name }),
+                    miniButton('×', () => editor.deleteList(list.id), { title: 'Delete the list (keeps the objects)', danger: true })));
+        });
+        const empty = h('p', { class: 'note' }, 'Lists group objects into an array field, like ', h('code', {}, 'this.coins'), '. Select objects and add them from the inspector.');
+
+        return this.section('Lists', rows.length ? rows : empty, miniButton('+ New', () => editor.newList([])));
+    },
+
+    // which lists the selected objects are in, ticking one adds or removes all of them
+    objectListsSection(objects) {
+        const ids = objects.filter((object) => object.type !== 'point').map((object) => object.id);
+        if(!ids.length) {
+            return null;
+        }
+
+        const lists = editor.doc.lists;
+        const checks = lists.map((list) => this.checkbox(list.name, () => ids.every((id) => list.objects.includes(id)),
+            (value) => editor.setListMembers(list.id, ids, value)));
+        const body = checks.length ? h('div', { class: 'checks', style: 'flex-direction: column; gap: 4px' }, checks) : h('p', { class: 'note' }, 'Not in any list yet.');
+
+        return this.section('Lists', body, miniButton('+ New', () => editor.newList(ids)));
+    },
+
     renderMany(panel, objects) {
         panel.append(this.card('scene', String(objects.length), `${objects.length} objects`, objects.map((object) => object.name).join(', ')));
-        panel.append(this.section('Align', h('div', { class: 'align-grid' }, ALIGNS.map(([mode, glyph, title]) =>
-            h('button', { title, onclick: () => editor.align(mode) }, glyph)))));
+        panel.append(this.alignSection('Align'));
+        const lists = this.objectListsSection(objects);
+        if(lists) {
+            panel.append(lists);
+        }
+
         panel.append(this.section('Arrange', h('div', { class: 'row-buttons' },
             miniButton('Duplicate', () => editor.duplicateSelection()),
             miniButton('To front', () => editor.reorderSelection('front')),
@@ -421,7 +484,7 @@ export const inspector = {
             this.prop('Font', this.fontInput(this.text({ get: get('font', 'Arial'), set: set('font', 'Font') }))),
             this.prop('Size', this.number({ axis: 'px', min: 4, title: 'font size', ...field('fontSize', 'Font size', 20) }), this.color(object.color, set('color', 'Text color'))),
             this.prop('Outline', this.number({ axis: 'px', min: 0, title: 'outline', ...field('strokeThickness', 'Outline', 0) }), this.color(object.stroke || '#000000', set('stroke', 'Outline color'))),
-            this.prop('Align', this.segmented({ left: 'Left', center: 'Center', right: 'Right' }, object.align || 'center', set('align', 'Align text'))),
+            this.prop('Align', this.segmented({ left: 'Left', center: 'Center', right: 'Right' }, object.align || 'left', set('align', 'Align text'))),
             this.prop('Wrap', this.number({ axis: 'W', min: 0, title: 'wrap width (0 = off)', ...wrap, set: (value) => wrap.set(value || 0) })),
         ]);
     },
@@ -478,8 +541,11 @@ export const inspector = {
             panel.append(this.section('Spawn point', h('p', { class: 'note' }, 'In the generated scene: ', h('code', {}, `this.points.${object.name}`), ' → ', h('code', {}, '{ x, y }'), '.')));
         }
         if (object.type !== 'point') {
+            panel.append(this.objectListsSection([object]));
             panel.append(this.interactions({ kind: 'object', ref: object.id }));
         }
+
+        panel.append(this.alignSection('Align to scene'));
         panel.append(this.section('Arrange', h('div', { class: 'row-buttons' },
             miniButton('Forward', () => editor.reorderSelection('forward'), { title: ']' }),
             miniButton('Backward', () => editor.reorderSelection('backward'), { title: '[' }),

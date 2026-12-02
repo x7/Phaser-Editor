@@ -54,6 +54,10 @@ Click empty space inside the scene and the Inspector shows the scene itself: its
 
 The Outline lists everything in the scene. Drag rows to change the order, double click to rename, and use the eye and lock icons to hide or lock objects. Hidden objects disappear from the scene view completely but stay in the Outline.
 
+**Lists** group objects into an array in your code, the way Phaser Editor does. Select some objects, click **+ New** in the Lists section of the Inspector and name it `coins`, and the scene gets a `this.coins` field holding all of them, which is handy for colliders and loops. Tick or untick a list to add or remove the selection. Click empty space to see every list in the scene, where you can rename, select or delete them.
+
+With two or more objects selected, the **Align** buttons line them up with each other. With just one, **Align to scene** snaps it to the scene's edges or centre.
+
 Interactions let objects react to the mouse without writing code. Pick a trigger (mouse enters, leaves, presses or clicks), then an action (show, hide, toggle, go to another scene, open a link or log a message).
 
 ## Images and atlases

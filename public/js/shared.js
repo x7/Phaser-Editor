@@ -17,7 +17,7 @@ export function slugify(name) {
 export const DEFAULT_BACKGROUND = '#1e2229';
 
 export function emptyScene() {
-    return { version: 2, nextId: 1, objects: [], interactions: [], settings: {} };
+    return { version: 2, nextId: 1, objects: [], interactions: [], lists: [], settings: {} };
 }
 
 export const DEFAULT_SETTINGS = {

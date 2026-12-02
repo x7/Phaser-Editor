@@ -263,6 +263,19 @@ function interactionLines(doc, project, vars) {
     return ret;
 }
 
+// object lists become array fields, like this.coins = [coin, coin_2]
+function listFields(doc, vars, used) {
+    const types = new Map(doc.objects.map((object) => [object.id, object.type]));
+
+    return (doc.lists || []).map((list) => {
+        const members = (list.objects || []).filter((id) => vars.has(id) && types.get(id) !== 'point');
+        const kinds = new Set(members.map((id) => types.get(id)));
+        const type = kinds.size === 1 ? PHASER_TYPES[[...kinds][0]] : 'Phaser.GameObjects.GameObject';
+
+        return { name: identifier(list.name, used), type: `Array<${type}>`, members: members.map((id) => vars.get(id)) };
+    });
+}
+
 function userBlocks(doc, previous, settings) {
     const blocks = extractUserBlocks(previous);
     if (previous) {
@@ -311,6 +324,11 @@ function compileScene(project, scene, doc, previous, atlases = {}) {
     if (points.length) {
         create.push('', '// spawn points', `this.points = { ${points.join(', ')} };`);
         fields.push(['points', 'Object<string, { x: number, y: number }>']);
+    }
+
+    for(const list of listFields(doc, vars, used)) {
+        fields.push([list.name, list.type]);
+        assignFields.push(`this.${list.name} = [${list.members.join(', ')}];`);
     }
     create.push('', ...assignFields, '', 'this.events.emit("scene-awake");');
 

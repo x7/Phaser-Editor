@@ -475,7 +475,13 @@ Object.assign(editor, {
         return this.selection && this.selection.kind === 'object' ? this.objectById(this.selection.id) : null;
     },
 
-    uniqueName(base, taken = new Set(this.doc.objects.map((object) => object.name))) {
+    takenNames(except) {
+        const items = [...this.doc.objects, ...this.doc.lists].filter((item) => item !== except);
+
+        return new Set(items.map((item) => item.name));
+    },
+
+    uniqueName(base, taken = this.takenNames()) {
         const clean = String(base).replace(/[^\w$]/g, '_').replace(/^(\d)/, '_$1') || 'object';
         if (!taken.has(clean)) {
             return clean;
@@ -494,9 +500,8 @@ Object.assign(editor, {
         if (!value || value === object.name) {
             return false;
         }
-        const others = new Set(this.doc.objects.filter((item) => item !== object).map((item) => item.name));
         this.change('Rename', () => {
-            object.name = this.uniqueName(value, others);
+            object.name = this.uniqueName(value, this.takenNames(object));
         });
 
         return true;
@@ -573,6 +578,10 @@ Object.assign(editor, {
         const ids = new Set(objects.map((object) => object.id));
         this.change(objects.length === 1 ? 'Delete ' + objects[0].name : `Delete ${objects.length} objects`, (doc) => {
             doc.objects = doc.objects.filter((item) => !ids.has(item.id));
+            for(const list of doc.lists) {
+                list.objects = list.objects.filter((id) => !ids.has(id));
+            }
+
             doc.interactions = doc.interactions.filter((rule) =>
                 !(rule.source.kind === 'object' && ids.has(rule.source.ref)) &&
                 !(rule.target && rule.target.kind === 'object' && ids.has(rule.target.ref)));
@@ -584,7 +593,7 @@ Object.assign(editor, {
         if (!objects.length) {
             return;
         }
-        const taken = new Set(this.doc.objects.map((object) => object.name));
+        const taken = this.takenNames();
         const ids = [];
         this.change(label, (doc) => {
             for (const source of objects) {
@@ -710,11 +719,13 @@ Object.assign(editor, {
 
     align(mode) {
         const objects = this.selectedObjects().filter((object) => !object.locked);
-        if (objects.length < 2) {
+        if(!objects.length) {
             return;
         }
+
         const boxes = objects.map((object) => ({ object, box: this.viewport.worldBounds({ kind: 'object', id: object.id }) })).filter((item) => item.box);
-        const all = unionBounds(boxes.map((item) => item.box));
+        // a single object lines up with the scene edges instead
+        const all = boxes.length === 1 ? { minX: 0, minY: 0, maxX: this.area.width, maxY: this.area.height } : unionBounds(boxes.map((item) => item.box));
         const shifts = {
             left: (box) => [all.minX - box.minX, 0],
             right: (box) => [all.maxX - box.maxX, 0],
@@ -736,6 +747,65 @@ Object.assign(editor, {
         this.change(label || 'Scene setting', (doc) => {
             doc.settings[key] = value;
         });
+    },
+
+    listById(id) {
+        return this.doc.lists.find((list) => list.id === id) || null;
+    },
+
+    async newList(ids) {
+        const answer = await promptDialog('New list', 'List name (becomes this.name in code)', this.uniqueName('list'), 'Create');
+        if(!answer) {
+            return;
+        }
+
+        this.change('New list', (doc) => {
+            doc.lists.push({ id: 'l' + doc.nextId++, name: this.uniqueName(answer), objects: ids.slice() });
+        });
+    },
+
+    setListMembers(listId, ids, add) {
+        const list = this.listById(listId);
+        if(!list) {
+            return;
+        }
+
+        this.change(add ? 'Add to ' + list.name : 'Remove from ' + list.name, () => {
+            const rest = list.objects.filter((id) => !ids.includes(id));
+            list.objects = add ? [...rest, ...ids] : rest;
+        });
+    },
+
+    renameList(listId, name) {
+        const list = this.listById(listId);
+        const value = String(name).trim();
+        if(!list || !value || value === list.name) {
+            return false;
+        }
+
+        this.change('Rename list', () => {
+            list.name = this.uniqueName(value, this.takenNames(list));
+        });
+
+        return true;
+    },
+
+    deleteList(listId) {
+        const list = this.listById(listId);
+        if(!list) {
+            return;
+        }
+
+        this.change('Delete list ' + list.name, (doc) => {
+            doc.lists = doc.lists.filter((item) => item.id !== listId);
+        });
+    },
+
+    selectList(listId) {
+        const list = this.listById(listId);
+        if(list) {
+            this.selectObjects(list.objects.filter((id) => this.objectById(id)));
+        }
     },
 
     select(selection) {
@@ -787,8 +857,9 @@ Object.assign(editor, {
         try {
             await flushWrites();
             for (const [name, state] of dirty) {
+                const version = state.version;
                 await api.send('PUT', sceneUrl(name), state.doc);
-                state.savedVersion = state.version;
+                state.savedVersion = version;
             }
             const thumb = prefs().thumbnails ? await this.viewport.captureThumbnail(480) : null;
             if (thumb) {
@@ -1513,6 +1584,7 @@ function escape() {
     editor.setTool('select');
 }
 
+const SCENE_FREE_KEYS = new Set(['s', 'enter', 'k', 'p', 'e', ',']);
 const TOOL_KEYS = { v: 'select', w: 'translate', h: 'pan', r: 'rectangle', e: 'ellipse', t: 'text', z: 'zone', p: 'point' };
 
 function commandKey(event, key) {
@@ -1522,6 +1594,11 @@ function commandKey(event, key) {
         v: () => editor.paste(), a: () => editor.selectAll(), enter: () => editor.play(),
         k: () => openPalette(), p: () => openPalette(), e: () => editor.exportGame(), ',': () => showPreferences(),
     };
+    // with a code or image tab in front, the scene is hidden: don't edit it behind the user's back
+    if(docs.active && !SCENE_FREE_KEYS.has(key)) {
+        return;
+    }
+
     if (actions[key]) {
         event.preventDefault();
         actions[key]();
@@ -1563,7 +1640,7 @@ function bindKeyboard() {
             commandKey(event, key);
             return;
         }
-        if (TOOL_KEYS[key] && !event.altKey) {
+        if (TOOL_KEYS[key] && !event.altKey && !docs.active) {
             event.preventDefault();
             editor.setTool(TOOL_KEYS[key]);
 
@@ -1577,7 +1654,6 @@ function bindKeyboard() {
 editor.renderTabs = renderTabs;
 editor.showProjectSettings = showProjectSettings;
 editor.updateSaveState = updateSaveState;
-editor.renderTabs = renderTabs;
 window.editor = editor;
 editor.init().catch((error) => {
     console.error(error);

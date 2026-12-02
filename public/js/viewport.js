@@ -493,7 +493,7 @@ export class Viewport {
             view.setText(object.text || ' ');
             view.setStyle({
                 fontFamily: object.font || 'Arial', fontSize: (object.fontSize || 20) + 'px', fontStyle: object.fontStyle || '', color: object.color || '#ffffff',
-                stroke: object.stroke || '#000000', strokeThickness: object.strokeThickness || 0, align: object.align || 'center',
+                stroke: object.stroke || '#000000', strokeThickness: object.strokeThickness || 0, align: object.align || 'left',
             });
             view.setWordWrapWidth(object.wrapWidth || null);
         }
@@ -771,7 +771,7 @@ export class Viewport {
         Object.assign(box.style, {
             font: `${object.fontStyle || ''} ${(object.fontSize || 20) * scale}px ${object.font || 'Arial'}`,
             color: object.color || '#ffffff',
-            textAlign: object.align || 'center',
+            textAlign: object.align || 'left',
             transform: `translate(${-(object.originX ?? 0.5) * 100}%, ${-(object.originY ?? 0.5) * 100}%) rotate(${object.angle || 0}deg)`,
             transformOrigin: `${(object.originX ?? 0.5) * 100}% ${(object.originY ?? 0.5) * 100}%`,
         });

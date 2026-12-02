@@ -404,7 +404,7 @@ export const inspector = {
         if (scaled) {
             rows.push(this.numberPair('Scale', ['scaleX', 'scaleY'], (key) => field(key, 'Scale', 1), { step: 0.01, places: 3 }));
         }
-        if (SHAPE_TYPES.includes(object.type)) {
+        if (SHAPE_TYPES.includes(object.type) || object.tile) {
             rows.push(this.numberPair('Size', ['width', 'height'], (key) => field(key, 'Resize'), { axes: ['W', 'H'], min: 1 }));
         }
         if (object.type !== 'point') {
@@ -454,7 +454,20 @@ export const inspector = {
         return h('div', { class: 'block', style: 'width: 100%; margin-top: 8px; cursor: default' }, h('div', { class: 'thumb', style: 'aspect-ratio: auto; height: 120px' }, picture));
     },
 
-    textureSection(object, { set }) {
+    // turning it on starts the tile sprite at the size the image has now
+    setTiled(object, value) {
+        const view = editor.viewport.views.get(object.id);
+        editor.change(value ? 'Make tile sprite' : 'Make image', () => {
+            object.tile = value || undefined;
+            if(value && !object.width) {
+                object.width = Math.round(view && !view.pending ? view.width : 64);
+                object.height = Math.round(view && !view.pending ? view.height : 64);
+            }
+        });
+    },
+
+    textureSection(object, fields) {
+        const { set } = fields;
         const atlas = /\.json$/i.test(object.asset) ? editor.atlasByUrl(object.asset) : null;
         const pickSource = (value) => {
             const next = editor.atlasByUrl(value);
@@ -467,6 +480,11 @@ export const inspector = {
             rows.push(this.prop('Frame', this.select(frames, object.frame, (value) => this.setTexture(object, object.asset, value))));
         }
         const tinted = object.tint && object.tint !== '#ffffff';
+        rows.push(this.prop('Repeat', this.checkbox('Tile sprite (repeats to fill its size)', () => object.tile, (value) => this.setTiled(object, value))));
+        if(object.tile) {
+            rows.push(this.numberPair('Tile offset', ['tilePositionX', 'tilePositionY'], (key) => fields.field(key, 'Tile offset', 0)));
+            rows.push(this.numberPair('Tile scale', ['tileScaleX', 'tileScaleY'], (key) => fields.field(key, 'Tile scale', 1), { step: 0.01, places: 3 }));
+        }
 
         return this.section('Texture', [
             ...rows,
@@ -567,7 +585,7 @@ export const inspector = {
     renderObject(panel, object) {
         const fields = this.objectFields(object);
         const assetName = object.asset ? ' · ' + (object.frame || object.asset.replace('assets/', '')) : '';
-        panel.append(this.card(object.type, TYPE_LETTERS[object.type], object.name, TYPE_NAMES[object.type] + assetName));
+        panel.append(this.card(object.type, TYPE_LETTERS[object.type], object.name, (object.tile ? 'Tile sprite' : TYPE_NAMES[object.type]) + assetName));
         panel.append(this.variableSection(object, fields));
         panel.append(this.transformSection(object, fields));
         panel.append(this.visibilitySection(object, fields));

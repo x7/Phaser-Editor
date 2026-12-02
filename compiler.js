@@ -87,7 +87,12 @@ function extractUserBlocks(source) {
 const PHASER_TYPES = {
     image: 'Phaser.GameObjects.Image', text: 'Phaser.GameObjects.Text', zone: 'Phaser.GameObjects.Zone',
     rectangle: 'Phaser.GameObjects.Rectangle', ellipse: 'Phaser.GameObjects.Ellipse', point: '{ x: number, y: number }',
+    tile: 'Phaser.GameObjects.TileSprite',
 };
+
+function phaserType(object) {
+    return PHASER_TYPES[object.tile ? 'tile' : object.type];
+}
 
 function atlasLoad(url, info) {
     if (info && info.kind === 'atlas') {
@@ -137,6 +142,20 @@ function textStyle(object) {
     return style.join(', ');
 }
 
+// a tile sprite repeats its texture over width x height, Phaser Editor's TileSprite
+function tileLines(object, v, pos, frame) {
+    const ret = [`const ${v} = this.add.tileSprite(${pos}, ${num(object.width)}, ${num(object.height)}, ${js(object.asset)}${frame});`];
+    if(object.tilePositionX || object.tilePositionY) {
+        ret.push(`${v}.setTilePosition(${num(object.tilePositionX || 0)}, ${num(object.tilePositionY || 0)});`);
+    }
+
+    if((object.tileScaleX ?? 1) !== 1 || (object.tileScaleY ?? 1) !== 1) {
+        ret.push(`${v}.setTileScale(${num(object.tileScaleX ?? 1)}, ${num(object.tileScaleY ?? 1)});`);
+    }
+
+    return ret;
+}
+
 function createLines(object, v) {
     const pos = `${num(object.x)}, ${num(object.y)}`;
     if (object.type === 'text') {
@@ -157,7 +176,7 @@ function createLines(object, v) {
         return ret;
     }
     const frame = object.frame ? ', ' + js(object.frame) : '';
-    const ret = [`const ${v} = this.add.image(${pos}, ${js(object.asset)}${frame});`];
+    const ret = object.tile ? tileLines(object, v, pos, frame) : [`const ${v} = this.add.image(${pos}, ${js(object.asset)}${frame});`];
     if ((object.originX ?? 0.5) !== 0.5 || (object.originY ?? 0.5) !== 0.5) {
         ret.push(`${v}.setOrigin(${num(object.originX ?? 0.5)}, ${num(object.originY ?? 0.5)});`);
     }
@@ -265,7 +284,7 @@ function interactionLines(doc, project, vars) {
         }
         if (!interactive.has(source)) {
             interactive.add(source);
-            ret.push(`${source}.setInteractive(${object.type === 'image' ? '{ useHandCursor: true, pixelPerfect: true }' : '{ useHandCursor: true }'});`);
+            ret.push(`${source}.setInteractive(${object.type === 'image' && !object.tile ? '{ useHandCursor: true, pixelPerfect: true }' : '{ useHandCursor: true }'});`);
         }
         const target = rule.target && rule.target.kind !== 'self' ? vars.get(rule.target.ref) : source;
         const action = target ? compileAction(rule, target, sceneNames) : null;
@@ -279,12 +298,12 @@ function interactionLines(doc, project, vars) {
 
 // object lists become array fields, like this.coins = [coin, coin_2]
 function listFields(doc, vars, used) {
-    const types = new Map(doc.objects.map((object) => [object.id, object.type]));
+    const types = new Map(doc.objects.map((object) => [object.id, object.type === 'point' ? null : phaserType(object)]));
 
     return (doc.lists || []).map((list) => {
-        const members = (list.objects || []).filter((id) => vars.has(id) && types.get(id) !== 'point');
+        const members = (list.objects || []).filter((id) => vars.has(id) && types.get(id));
         const kinds = new Set(members.map((id) => types.get(id)));
-        const type = kinds.size === 1 ? PHASER_TYPES[[...kinds][0]] : 'Phaser.GameObjects.GameObject';
+        const type = kinds.size === 1 ? [...kinds][0] : 'Phaser.GameObjects.GameObject';
 
         return { name: identifier(list.name, used), type: `Array<${type}>`, scope: list.scope || 'class', members: members.map((id) => vars.get(id)) };
     });
@@ -329,7 +348,7 @@ function compileScene(project, scene, doc, previous, atlases = {}) {
             (object.body === 'static' ? staticBodies : dynamicBodies).push(v);
         }
         if (object.scope === 'class' || object.scope === 'public') {
-            fields.push([v, PHASER_TYPES[object.type]]);
+            fields.push([v, phaserType(object)]);
             assignFields.push(`this.${v} = ${v};`);
         }
     }

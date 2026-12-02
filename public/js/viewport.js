@@ -129,6 +129,7 @@ function viewKey(view) {
     return [
         view.type, view.x, view.y, view.scaleX, view.scaleY, view.rotation, view.alpha, view.visible, view.depth,
         view.originX, view.originY, view.flipX, view.flipY, view.tintTopLeft, view.width, view.height,
+        view.tilePositionX, view.tilePositionY, view.tileScaleX, view.tileScaleY,
         view.texture && view.texture.key, view.frame && view.frame.name,
         view.fillColor, view.fillAlpha, view.strokeColor, view.strokeAlpha, view.lineWidth, view.isFilled, view.isStroked,
         view.text, view.style && JSON.stringify(view.style.toJSON()),
@@ -357,7 +358,8 @@ export class Viewport {
             alive.add(object.id);
             let view = this.views.get(object.id);
             const textureReady = object.type !== 'image' || this.textureReady(object);
-            if (!view || view.objectType !== object.type || view.asset !== object.asset || view.frameName !== object.frame || view.pending === textureReady) {
+            const changed = !view || view.objectType !== object.type || view.asset !== object.asset || view.frameName !== object.frame;
+            if (changed || view.pending === textureReady || view.tiled !== Boolean(object.tile)) {
                 if (view) {
                     view.destroy();
                 }
@@ -426,12 +428,12 @@ export class Viewport {
         const scene = this.scene;
         const key = this.assetKey(object.asset);
         if (this.textureReady(object)) {
-            const view = scene.add.image(0, 0, key, object.frame);
+            const view = object.tile ? scene.add.tileSprite(0, 0, object.width, object.height, key, object.frame) : scene.add.image(0, 0, key, object.frame);
             view.pending = false;
 
             return view;
         }
-        const view = scene.add.rectangle(0, 0, 40, 40, 0x888899, 0.35);
+        const view = scene.add.rectangle(0, 0, object.tile ? object.width : 40, object.tile ? object.height : 40, 0x888899, 0.35);
         view.pending = true;
         if (scene.textures.exists(key)) {
             return view;
@@ -468,6 +470,7 @@ export class Viewport {
         };
         const view = makers[object.type]();
         view.objectType = object.type;
+        view.tiled = Boolean(object.tile);
         view.asset = object.asset;
         view.frameName = object.frame;
 
@@ -500,6 +503,9 @@ export class Viewport {
         if (view.setOrigin && !view.pending) {
             view.setOrigin(object.originX ?? 0.5, object.originY ?? 0.5);
         }
+        if (object.tile && !view.pending) {
+            this.updateTiles(view, object);
+        }
         if (object.type === 'image' && !view.pending) {
             view.setFlip(Boolean(object.flipX), Boolean(object.flipY));
             const tinted = object.tint && object.tint.toLowerCase() !== '#ffffff';
@@ -507,6 +513,15 @@ export class Viewport {
         }
         view.setScale(object.scaleX ?? 1, object.scaleY ?? 1);
         view.setAlpha(object.alpha ?? 1);
+    }
+
+    updateTiles(view, object) {
+        if(view.width !== object.width || view.height !== object.height) {
+            view.setSize(object.width, object.height);
+        }
+
+        view.setTilePosition(object.tilePositionX || 0, object.tilePositionY || 0);
+        view.setTileScale(object.tileScaleX ?? 1, object.tileScaleY ?? 1);
     }
 
     updateShape(view, object) {
@@ -537,8 +552,8 @@ export class Viewport {
             return { minX: -object.width / 2, minY: -object.height / 2, maxX: object.width / 2, maxY: object.height / 2 };
         }
         const view = this.views.get(object.id);
-        const width = view ? view.width : 40;
-        const height = view ? view.height : 40;
+        const width = object.tile ? object.width : view ? view.width : 40;
+        const height = object.tile ? object.height : view ? view.height : 40;
         const originX = view && view.pending ? 0.5 : object.originX ?? 0.5;
         const originY = view && view.pending ? 0.5 : object.originY ?? 0.5;
 
@@ -1019,7 +1034,7 @@ export class Viewport {
             const anchor = drag.frame.localCorners[(drag.corner + 2) % 4];
             let factorX = Math.abs(corner[0] - anchor[0]) > 0.01 ? (local.x - anchor[0]) / (corner[0] - anchor[0]) : 1;
             let factorY = Math.abs(corner[1] - anchor[1]) > 0.01 ? (local.y - anchor[1]) / (corner[1] - anchor[1]) : 1;
-            const sized = SHAPE_TYPES.includes(start.type);
+            const sized = SHAPE_TYPES.includes(start.type) || Boolean(start.tile);
             if (event.shiftKey || start.type === 'text') {
                 const factor = Math.max(Math.abs(factorX), Math.abs(factorY));
                 factorX = Math.sign(factorX || 1) * factor;

@@ -35,7 +35,7 @@ Every project is a folder inside `projects/`, next to the editor. Each scene is 
 
 The editor keeps an eye on the project folder while it's open. Copy a `.scene` from another project into `scenes`, drop images or atlases into `assets`, or add your own `.js` files anywhere in `export` and they show up within a second or two. Delete them and they disappear. A `.scene` file remembers its size and background, so copying one between projects keeps it the way it was.
 
-Scenes made in the real Phaser Editor can be brought over the same way. Copy the atlases and images the scene uses into `assets` first, then drop its `.scene` file into `scenes`. The editor converts it on the spot (images, sprites, arcade sprites, rectangles, ellipses, text and bitmap text, with containers flattened) and keeps the untouched original next to it as `.scene.original`. Objects the game keeps invisible, like the 0.001 alpha rectangles cpps uses as hit areas, are hidden in the scene view just like hidden objects, but stay in the Outline so you can still select and edit them.
+Scenes made in the real Phaser Editor can be brought over the same way. Copy the atlases and images the scene uses into `assets` first, then drop its `.scene` file into `scenes`. The editor converts it on the spot (images, sprites, arcade sprites, tile sprites, rectangles, ellipses, text and bitmap text, with containers flattened) and keeps the untouched original next to it as `.scene.original`. Objects the game keeps invisible, like the 0.001 alpha rectangles cpps uses as hit areas, are hidden in the scene view just like hidden objects, but stay in the Outline so you can still select and edit them.
 
 ## Using the editor
 
@@ -55,6 +55,8 @@ Click empty space inside the scene and the Inspector shows the scene itself: its
 The Outline lists everything in the scene. Drag rows to change the order, double click to rename, and use the eye and lock icons to hide or lock objects. Hidden objects disappear from the scene view completely but stay in the Outline.
 
 **Lists** group objects into an array in your code, the way Phaser Editor does. Select some objects, click **+ New** in the Lists section of the Inspector and name it `coins`, and the scene gets a `this.coins` field holding all of them, which is handy for colliders and loops. Tick or untick a list to add or remove the selection. Click empty space to see every list in the scene, where you can rename, select or delete them, and set each one's scope like an object's: Class or Public make it a field, Local keeps it as a `const` inside `editorCreate`.
+
+Any image can become a **tile sprite**, Phaser Editor's TileSprite: tick **Repeat** in the Texture section and the texture repeats to fill its size instead of stretching, which is handy for floors, walls and scrolling backgrounds. The corner handles then change its width and height, and **Tile offset** and **Tile scale** move and resize the pattern inside it.
 
 With two or more objects selected, the **Align** buttons line them up with each other. With just one, **Align to scene** snaps it to the scene's edges or centre.
 

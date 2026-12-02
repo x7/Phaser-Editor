@@ -82,7 +82,23 @@ function imageObject(object, offset, assets) {
         ret.body = 'dynamic';
     }
 
+    if(object.type === 'TileSprite') {
+        Object.assign(ret, tileProps(object));
+    }
+
     return ret;
+}
+
+function tileProps(object) {
+    return {
+        tile: true,
+        width: object.width ?? 64,
+        height: object.height ?? 64,
+        tilePositionX: object.tilePositionX ?? 0,
+        tilePositionY: object.tilePositionY ?? 0,
+        tileScaleX: object.tileScaleX ?? 1,
+        tileScaleY: object.tileScaleY ?? 1,
+    };
 }
 
 // our shapes have no scale or origin, so both get baked into size and position
@@ -94,8 +110,12 @@ function shapeObject(object, offset) {
         width,
         height,
     };
-    ret.x += (0.5 - (object.originX ?? 0.5)) * width;
-    ret.y += (0.5 - (object.originY ?? 0.5)) * height;
+    // the shift to the centre turns with the shape
+    const dx = (0.5 - (object.originX ?? 0.5)) * width;
+    const dy = (0.5 - (object.originY ?? 0.5)) * height;
+    const rad = ret.angle * Math.PI / 180;
+    ret.x += dx * Math.cos(rad) - dy * Math.sin(rad);
+    ret.y += dx * Math.sin(rad) + dy * Math.cos(rad);
 
     return {
         ...ret,

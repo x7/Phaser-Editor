@@ -139,7 +139,7 @@ function objectRow(object) {
     guides(1), h('span', { class: 'twisty' }),
     objectPic(object),
     h('span', { class: 'name' }, object.name),
-    h('span', { class: 'kind' }, TYPE_NAMES[object.type]),
+    h('span', { class: 'kind' }, object.tile ? 'tile sprite' : TYPE_NAMES[object.type]),
     ruleBadge(ruleCount('object', object.id)),
     h('span', { class: 'flags' },
         flag(object.locked ? 'lock' : 'unlock', object.locked, object.locked ? 'Unlock' : 'Lock (can\'t be clicked in the scene)', () => editor.toggleObjectFlag(object.id, 'locked')),

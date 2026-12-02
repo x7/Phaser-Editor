@@ -77,7 +77,22 @@ function drawImage(ctx, object, image) {
 
         return;
     }
+    if(object.tile) {
+        drawTiles(ctx, object, image);
+        return;
+    }
+
     ctx.drawImage(image, -image.width * (object.originX ?? 0.5), -image.height * (object.originY ?? 0.5));
+}
+
+function drawTiles(ctx, object, image) {
+    const pattern = ctx.createPattern(image, 'repeat');
+    const tsx = object.tileScaleX ?? 1;
+    const tsy = object.tileScaleY ?? 1;
+    pattern.setTransform(new DOMMatrix().scale(tsx, tsy).translate(-(object.tilePositionX || 0), -(object.tilePositionY || 0)));
+    ctx.translate(-object.width * (object.originX ?? 0.5), -object.height * (object.originY ?? 0.5));
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, object.width, object.height);
 }
 
 function drawObject(ctx, object, loaded) {

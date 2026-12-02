@@ -790,6 +790,17 @@ Object.assign(editor, {
         return true;
     },
 
+    setListScope(listId, scope) {
+        const list = this.listById(listId);
+        if(!list) {
+            return;
+        }
+
+        this.change('List scope', () => {
+            list.scope = scope;
+        });
+    },
+
     deleteList(listId) {
         const list = this.listById(listId);
         if(!list) {

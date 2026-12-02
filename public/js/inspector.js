@@ -13,6 +13,8 @@ const BODY_NOTES = {
 const ALIGNS = [['left', '⇤', 'Align left'], ['center', '↔', 'Align centres horizontally'], ['right', '⇥', 'Align right'],
     ['top', '⤒', 'Align top'], ['middle', '↕', 'Align centres vertically'], ['bottom', '⤓', 'Align bottom']];
 
+const SCOPES = { local: 'Local', class: 'Class', public: 'Public' };
+
 function miniButton(label, run, extra = {}) {
     return h('button', { class: 'mini-button' + (extra.danger ? ' danger' : ''), onclick: run, title: extra.title }, label);
 }
@@ -312,18 +314,21 @@ export const inspector = {
     sceneListsSection(doc) {
         const rows = doc.lists.map((list) => {
             const count = list.objects.filter((id) => editor.objectById(id)).length;
+            const scope = list.scope || 'class';
             const rename = (value) => {
                 if(!editor.renameList(list.id, value)) {
                     this.refreshValues();
                 }
             };
+            const inCode = scope === 'local' ? `${list.name} (local)` : `this.${list.name}`;
 
-            return h('div', { class: 'prop' },
-                h('label', { title: 'this.' + list.name }, plural(count, 'object')),
-                h('div', { class: 'pair list-pair' },
-                    this.text({ get: () => list.name, set: rename }),
-                    miniButton('Select', () => editor.selectList(list.id), { title: 'Select everything in ' + list.name }),
-                    miniButton('×', () => editor.deleteList(list.id), { title: 'Delete the list (keeps the objects)', danger: true })));
+            return h('div', { class: 'rule' },
+                h('button', { class: 'remove', title: 'Delete the list (keeps the objects)', onclick: () => editor.deleteList(list.id) }, '×'),
+                this.prop('Name', this.text({ get: () => list.name, set: rename })),
+                this.prop('Scope', this.segmented(SCOPES, scope, (value) => editor.setListScope(list.id, value))),
+                this.prop('Code', this.readonly(() => inCode)),
+                this.prop('Has', h('div', { class: 'pair list-pair' }, h('span', { class: 'note' }, plural(count, 'object')),
+                    miniButton('Select', () => editor.selectList(list.id), { title: 'Select everything in ' + list.name }))));
         });
         const empty = h('p', { class: 'note' }, 'Lists group objects into an array field, like ', h('code', {}, 'this.coins'), '. Select objects and add them from the inspector.');
 
@@ -381,7 +386,7 @@ export const inspector = {
                 this.refreshValues();
             }
         };
-        const scope = this.segmented({ local: 'Local', class: 'Class', public: 'Public' }, object.scope || 'local', (value) => editor.change('Scope', () => {
+        const scope = this.segmented(SCOPES, object.scope || 'local', (value) => editor.change('Scope', () => {
             object.scope = value;
         }));
 

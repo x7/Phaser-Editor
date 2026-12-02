@@ -272,7 +272,7 @@ function listFields(doc, vars, used) {
         const kinds = new Set(members.map((id) => types.get(id)));
         const type = kinds.size === 1 ? PHASER_TYPES[[...kinds][0]] : 'Phaser.GameObjects.GameObject';
 
-        return { name: identifier(list.name, used), type: `Array<${type}>`, members: members.map((id) => vars.get(id)) };
+        return { name: identifier(list.name, used), type: `Array<${type}>`, scope: list.scope || 'class', members: members.map((id) => vars.get(id)) };
     });
 }
 
@@ -326,9 +326,14 @@ function compileScene(project, scene, doc, previous, atlases = {}) {
         fields.push(['points', 'Object<string, { x: number, y: number }>']);
     }
 
-    for(const list of listFields(doc, vars, used)) {
+    const lists = listFields(doc, vars, used);
+    if(lists.length) {
+        create.push('', '// lists', ...lists.map((list) => `const ${list.name} = [${list.members.join(', ')}];`));
+    }
+
+    for(const list of lists.filter((item) => item.scope !== 'local')) {
         fields.push([list.name, list.type]);
-        assignFields.push(`this.${list.name} = [${list.members.join(', ')}];`);
+        assignFields.push(`this.${list.name} = ${list.name};`);
     }
     create.push('', ...assignFields, '', 'this.events.emit("scene-awake");');
 

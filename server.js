@@ -33,6 +33,7 @@ function readOptions() {
 const options = readOptions();
 const APP_VERSION = readJson(path.join(__dirname, 'package.json'), {}).version || '';
 const PHASER_VERSION = readPhaserVersion();
+const SCENE_META = { app: 'Phaser Scene Editor', version: APP_VERSION, url: 'https://github.com/x7/Phaser-Editor', contentType: 'phaser-scene-editor.scene' };
 fs.mkdirSync(PROJECTS_DIR, { recursive: true });
 
 function readPhaserVersion() {
@@ -160,6 +161,10 @@ function sceneFile(directory, name) {
     return path.join(directory, 'scenes', name + '.scene');
 }
 
+function writeScene(file, doc) {
+    writeJson(file, { ...doc, meta: SCENE_META });
+}
+
 // older projects saved scenes as .json
 function upgradeOldScenes(folder) {
     for(const file of listFiles(folder, /\.json$/)) {
@@ -190,7 +195,7 @@ function importPhaserScene(directory, file, assets) {
 
     const { doc, skipped } = convertPhaserScene(source, assets);
     fs.copyFileSync(full, full + '.original');
-    writeJson(full, doc);
+    writeScene(full, doc);
     if(Object.keys(skipped).length) {
         console.log(`imported ${file}, skipped`, skipped);
     }
@@ -230,7 +235,7 @@ function syncScenes(directory, project) {
 
     project.scenes = [...kept, ...added];
     if(!project.scenes.length) {
-        writeJson(sceneFile(directory, 'Level'), emptyScene());
+        writeScene(sceneFile(directory, 'Level'), emptyScene());
         project.scenes.push(sceneMetaFrom('Level', sceneTemplate({})));
     }
 
@@ -321,7 +326,7 @@ function createProject(name, body) {
     project.startScene = built.start || null;
     for (const scene of built.scenes) {
         project.scenes.push(sceneMetaFrom(scene.name, sceneTemplate(scene)));
-        writeJson(sceneFile(directory, scene.name), scene.doc || emptyScene());
+        writeScene(sceneFile(directory, scene.name), scene.doc || emptyScene());
     }
     project.startScene = project.startScene || project.scenes[0].name;
     fs.mkdirSync(path.join(directory, 'assets'), { recursive: true });
@@ -524,7 +529,7 @@ async function addScene({ request, ctx }) {
     const meta = sceneMetaFrom(sceneName, template);
     project.scenes.push(meta);
     saveProject(ctx.projectFile, project);
-    writeJson(sceneFile(ctx.directory, sceneName), emptyScene());
+    writeScene(sceneFile(ctx.directory, sceneName), emptyScene());
 
     return meta;
 }
@@ -637,7 +642,7 @@ const PROJECT_ROUTES = {
         const project = readJson(ctx.projectFile);
         const meta = project.scenes.find((scene) => scene.name === name) || {};
         // size and colour go in the file too, so a .scene copied into another project keeps them
-        writeJson(sceneFile(ctx.directory, name), { ...(await readJsonBody(request)), width: meta.width, height: meta.height, background: meta.background });
+        writeScene(sceneFile(ctx.directory, name), { ...(await readJsonBody(request)), width: meta.width, height: meta.height, background: meta.background });
         saveProject(ctx.projectFile, project);
 
         return { saved: true };

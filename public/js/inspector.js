@@ -2,6 +2,7 @@ import { $, h, plural } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
+import { codeName } from './shared.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
 const BODY_TYPES = ['image', 'rectangle', 'ellipse', 'zone', 'text'];
@@ -320,7 +321,7 @@ export const inspector = {
                     this.refreshValues();
                 }
             };
-            const inCode = scope === 'local' ? `${list.name} (local)` : `this.${list.name}`;
+            const inCode = scope === 'local' ? `${codeName(list.name)} (local)` : `this.${codeName(list.name)}`;
 
             return h('div', { class: 'rule' },
                 h('button', { class: 'remove', title: 'Delete the list (keeps the objects)', onclick: () => editor.deleteList(list.id) }, '×'),
@@ -380,7 +381,7 @@ export const inspector = {
 
     variableSection(object, { get }) {
         const isField = object.scope === 'class' || object.scope === 'public';
-        const inCode = () => (object.type === 'point' ? `this.points.${object.name}` : isField ? `this.${object.name}` : `${object.name} (local)`);
+        const inCode = () => (object.type === 'point' ? `this.points.${object.name}` : isField ? `this.${codeName(object.name)}` : `${codeName(object.name)} (local)`);
         const rename = (value) => {
             if (!editor.renameObject(object, value)) {
                 this.refreshValues();
@@ -523,6 +524,46 @@ export const inspector = {
         return this.section('Physics', rows);
     },
 
+    // key / value pairs the game reads back with object.getData('hp')
+    dataSection(object) {
+        const entries = object.data || [];
+        const add = () => editor.change('Add data', () => {
+            const keys = new Set(entries.map((entry) => entry.key));
+            let idx = 1;
+            while(keys.has('key' + idx)) {
+                idx++;
+            }
+
+            object.data = [...entries, { key: 'key' + idx, value: '0' }];
+        });
+        const remove = (idx) => editor.change('Remove data', () => {
+            object.data = entries.filter((entry, pos) => pos !== idx);
+        });
+        const setKey = (entry) => (value) => {
+            const key = value.trim();
+            if(!key || entries.some((item) => item.key === key)) {
+                this.refreshValues();
+                return;
+            }
+
+            editor.change('Rename data', () => {
+                entry.key = key;
+            });
+        };
+        const setValue = (entry) => (value) => editor.change('Change data', () => {
+            entry.value = value;
+        });
+
+        const rows = entries.map((entry, idx) => h('div', { class: 'data-row' },
+            this.text({ get: () => entry.key, set: setKey(entry), placeholder: 'key' }),
+            this.text({ get: () => entry.value, set: setValue(entry), placeholder: 'value' }),
+            h('button', { class: 'remove', title: 'Remove', onclick: () => remove(idx) }, '×')));
+        const owner = (object.scope === 'class' || object.scope === 'public' ? 'this.' : '') + codeName(object.name);
+        const note = h('p', { class: 'note' }, 'Read in code with ', h('code', {}, `${owner}.getData('key')`), '. Numbers and true/false keep their type.');
+
+        return this.section('Data', [...rows, note], miniButton('+ Add', add));
+    },
+
     renderObject(panel, object) {
         const fields = this.objectFields(object);
         const assetName = object.asset ? ' · ' + (object.frame || object.asset.replace('assets/', '')) : '';
@@ -547,6 +588,7 @@ export const inspector = {
         }
         if (object.type !== 'point') {
             panel.append(this.objectListsSection([object]));
+            panel.append(this.dataSection(object));
             panel.append(this.interactions({ kind: 'object', ref: object.id }));
         }
 

@@ -10,6 +10,25 @@ export function className(name) {
     return /^\d/.test(ret) ? 'Scene' + ret : ret;
 }
 
+// js keywords plus everything Phaser.Scene already uses, a this.time or this.events field would replace the scene's own
+const RESERVED = new Set(['points', 'this', 'class', 'const', 'let', 'var', 'new', 'function', 'return', 'scene',
+    'default', 'delete', 'in', 'of', 'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'break', 'continue', 'try',
+    'catch', 'finally', 'throw', 'typeof', 'instanceof', 'void', 'with', 'yield', 'await', 'import', 'export', 'super',
+    'extends', 'static', 'enum', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'window', 'document', 'Phaser',
+    'sys', 'game', 'anims', 'cache', 'registry', 'sound', 'textures', 'events', 'cameras', 'add', 'make', 'children',
+    'lights', 'data', 'input', 'load', 'time', 'tweens', 'physics', 'matter', 'scale', 'plugins', 'renderer',
+    'constructor', 'init', 'preload', 'create', 'update', 'editorPreload', 'editorCreate']);
+
+// the variable / field name an object gets in the generated code
+export function codeName(name) {
+    let ret = String(name).replace(/[^\w$]/g, '_');
+    if(!/^[A-Za-z_$]/.test(ret)) {
+        ret = '_' + ret;
+    }
+
+    return RESERVED.has(ret) ? ret + '_' : ret;
+}
+
 export function slugify(name) {
     return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'project';
 }

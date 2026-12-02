@@ -1,9 +1,4 @@
-const { className, DEFAULT_SETTINGS, DEFAULT_BACKGROUND } = require('./public/js/shared.js');
-
-const RESERVED = new Set(['points', 'this', 'class', 'const', 'let', 'var', 'new', 'function', 'return', 'scene',
-    'default', 'delete', 'in', 'of', 'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'break', 'continue', 'try',
-    'catch', 'finally', 'throw', 'typeof', 'instanceof', 'void', 'with', 'yield', 'await', 'import', 'export', 'super',
-    'extends', 'static', 'enum', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'window', 'document', 'Phaser']);
+const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND } = require('./public/js/shared.js');
 
 const USER_BLOCKS = {
     head: [null, '/* START OF COMPILED CODE */'],
@@ -45,13 +40,7 @@ function reindent(code, settings) {
 }
 
 function identifier(name, used) {
-    let result = String(name).replace(/[^\w$]/g, '_');
-    if (!/^[A-Za-z_$]/.test(result)) {
-        result = '_' + result;
-    }
-    if (RESERVED.has(result)) {
-        result += '_';
-    }
+    const result = codeName(name);
     let unique = result;
     for (let index = 2; used.has(unique); index++) {
         unique = result + '_' + index;
@@ -204,6 +193,31 @@ function displayLines(object, v) {
     return ret;
 }
 
+// numbers and true/false keep their type, anything else is a string
+function dataValue(text) {
+    const value = String(text ?? '').trim();
+    if(value === 'true' || value === 'false') {
+        return value;
+    }
+
+    if(value !== '' && Number.isFinite(Number(value))) {
+        return String(Number(value));
+    }
+
+    return js(String(text ?? ''));
+}
+
+function dataLines(object, v) {
+    const entries = (object.data || []).filter((entry) => String(entry.key || '').trim());
+    if(!entries.length) {
+        return [];
+    }
+
+    const pairs = entries.map((entry) => `${js(entry.key.trim())}: ${dataValue(entry.value)}`);
+
+    return [`${v}.setData({ ${pairs.join(', ')} });`];
+}
+
 function bodyLines(object, v) {
     const isStatic = object.body === 'static';
     const ret = [`this.physics.add.existing(${v}, ${isStatic});`];
@@ -309,7 +323,7 @@ function compileScene(project, scene, doc, previous, atlases = {}) {
             points.push(`${js(object.name)}: { x: ${num(object.x)}, y: ${num(object.y)} }`);
             continue;
         }
-        create.push('', `// ${object.name}`, ...createLines(object, v), ...displayLines(object, v));
+        create.push('', `// ${object.name}`, ...createLines(object, v), ...displayLines(object, v), ...dataLines(object, v));
         if (physics && object.body && object.body !== 'none') {
             create.push(...bodyLines(object, v));
             (object.body === 'static' ? staticBodies : dynamicBodies).push(v);

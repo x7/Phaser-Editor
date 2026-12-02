@@ -58,6 +58,8 @@ The Outline lists everything in the scene. Drag rows to change the order, double
 
 With two or more objects selected, the **Align** buttons line them up with each other. With just one, **Align to scene** snaps it to the scene's edges or centre.
 
+The **Data** section stores your own values on an object, like `hp` = `3` or `door` = `kitchen`. They're set with `setData` in the generated code, so your game reads them back with `getData('hp')`. Numbers and `true`/`false` stay numbers and booleans, anything else is a string.
+
 Interactions let objects react to the mouse without writing code. Pick a trigger (mouse enters, leaves, presses or clicks), then an action (show, hide, toggle, go to another scene, open a link or log a message).
 
 ## Images and atlases
@@ -81,7 +83,7 @@ projects/mygame/export/
 
 You can see these files in the **code** section of the Files panel. Click one and it opens in a tab next to your scenes, in the same editor VS Code uses: line numbers, bracket colours, a minimap, and autocomplete that knows the whole Phaser API (type `this.add.` and it lists everything you can add). Changes are written to disk as you type, and if you edit the file somewhere else the tab picks that up too. The editor and the Phaser types load from a CDN, so they need an internet connection; without one you get a simpler editor.
 
-Each scene class has two marked areas that belong to you, between `START-USER-CODE` and `END-USER-CODE`, plus a smaller one in the constructor. Anything you write there is kept every time the file is regenerated. Everything else is rewritten from the editor. Objects set to Class or Public scope become fields like `this.player`, and spawn points are available as `this.points.name`.
+Each scene class has two marked areas that belong to you, between `START-USER-CODE` and `END-USER-CODE`, plus a smaller one in the constructor. Anything you write there is kept every time the file is regenerated. Everything else is rewritten from the editor. Objects set to Class or Public scope become fields like `this.player`, and spawn points are available as `this.points.name`. A name Phaser already uses on the scene, like `time`, `sound` or `input`, gets an underscore (`this.time_`) so it doesn't replace the scene's own.
 
 **Play** (`Ctrl+Enter`) saves and opens the current scene in a new tab. To put the game online, upload the `export` folder to any static host.
 

@@ -718,14 +718,14 @@ Object.assign(editor, {
     },
 
     align(mode) {
-        const objects = this.selectedObjects().filter((object) => !object.locked);
+        const objects = this.selectedObjects();
         if(!objects.length) {
             return;
         }
 
         const boxes = objects.map((object) => ({ object, box: this.viewport.worldBounds({ kind: 'object', id: object.id }) })).filter((item) => item.box);
         // a single object lines up with the scene edges instead
-        const all = boxes.length === 1 ? { minX: 0, minY: 0, maxX: this.area.width, maxY: this.area.height } : unionBounds(boxes.map((item) => item.box));
+        const all = objects.length === 1 ? { minX: 0, minY: 0, maxX: this.area.width, maxY: this.area.height } : unionBounds(boxes.map((item) => item.box));
         const shifts = {
             left: (box) => [all.minX - box.minX, 0],
             right: (box) => [all.maxX - box.maxX, 0],
@@ -735,7 +735,7 @@ Object.assign(editor, {
             middle: (box) => [0, (all.minY + all.maxY) / 2 - (box.minY + box.maxY) / 2],
         };
         this.change('Align ' + mode, () => {
-            for (const { object, box } of boxes) {
+            for (const { object, box } of boxes.filter((item) => !item.object.locked)) {
                 const [dx, dy] = shifts[mode](box);
                 object.x = round(object.x + dx);
                 object.y = round(object.y + dy);

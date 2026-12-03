@@ -3,9 +3,19 @@ export const SCENE_SIZES = [
     [720, 1280, 'Portrait'], [1080, 1920, 'Portrait Full HD'], [640, 360, 'Retro'], [320, 180, 'Pixel'],
 ];
 
+// a scene class is a global in script mode, class Image would replace the browser's Image that Phaser loads with
+const GLOBAL_NAMES = new Set(['Phaser', 'Image', 'Audio', 'Video', 'Text', 'Map', 'Set', 'Array', 'Object', 'Function',
+    'Error', 'TypeError', 'Date', 'Math', 'JSON', 'Number', 'String', 'Boolean', 'Symbol', 'Promise', 'RegExp', 'Proxy',
+    'Reflect', 'Event', 'Node', 'Element', 'Document', 'Window', 'Option', 'Blob', 'File', 'URL', 'Worker', 'FontFace',
+    'ArrayBuffer', 'DOMParser', 'XMLSerializer', 'XMLHttpRequest', 'Request', 'Response', 'Headers', 'Storage', 'Screen',
+    'History', 'Location', 'Selection', 'Range', 'Animation', 'Touch', 'Gamepad', 'Notification', 'NaN', 'Infinity']);
+
 export function className(name) {
     const words = String(name).replace(/[^A-Za-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
     const ret = words.map((word) => word[0].toUpperCase() + word.slice(1)).join('') || 'Scene';
+    if(GLOBAL_NAMES.has(ret)) {
+        return ret + 'Scene';
+    }
 
     return /^\d/.test(ret) ? 'Scene' + ret : ret;
 }
@@ -17,7 +27,8 @@ const RESERVED = new Set(['points', 'this', 'class', 'const', 'let', 'var', 'new
     'extends', 'static', 'enum', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'window', 'document', 'Phaser',
     'sys', 'game', 'anims', 'cache', 'registry', 'sound', 'textures', 'events', 'cameras', 'add', 'make', 'children',
     'lights', 'data', 'input', 'load', 'time', 'tweens', 'physics', 'matter', 'scale', 'plugins', 'renderer',
-    'constructor', 'init', 'preload', 'create', 'update', 'editorPreload', 'editorCreate']);
+    'constructor', 'init', 'preload', 'create', 'update', 'editorPreload', 'editorCreate', 'camera', 'arguments', 'eval',
+    'implements', 'interface', 'package', 'private', 'protected', 'public']);
 
 // the variable / field name an object gets in the generated code
 export function codeName(name) {

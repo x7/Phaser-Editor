@@ -398,6 +398,13 @@ const EXPORT_README = [
     '',
 ];
 
+// a scene like Image compiles to ImageScene.js, the user code from the old Image.js comes along
+function previousCode(directory, name) {
+    const folder = path.join(directory, 'export', 'scenes');
+
+    return readIfExists(path.join(folder, className(name) + '.js')) || readIfExists(path.join(folder, name + '.js'));
+}
+
 function exportProject(slug) {
     const directory = projectDirectory(slug);
     const project = readJson(path.join(directory, 'project.json'));
@@ -408,7 +415,7 @@ function exportProject(slug) {
     for (const scene of project.scenes) {
         const doc = readJson(sceneFile(directory, scene.name), emptyScene());
         const file = path.join(out, 'scenes', className(scene.name) + '.js');
-        fs.writeFileSync(file, compileScene(project, scene, doc, readIfExists(file), atlases));
+        fs.writeFileSync(file, compileScene(project, scene, doc, previousCode(directory, scene.name), atlases));
     }
     const first = project.scenes.find((scene) => scene.name === project.startScene) || project.scenes[0];
     const size = first ? { width: first.width, height: first.height } : { width: 1280, height: 720 };
@@ -542,7 +549,7 @@ async function sceneCode({ request, ctx }) {
         throw httpError(404, 'no such scene');
     }
     const doc = body.doc || readJson(sceneFile(ctx.directory, scene.name), emptyScene());
-    const previous = readIfExists(path.join(ctx.directory, 'export', 'scenes', className(scene.name) + '.js'));
+    const previous = previousCode(ctx.directory, scene.name);
 
     return { file: 'scenes/' + className(scene.name) + '.js', code: compileScene(project, scene, doc, previous, atlasMap(ctx.directory)) };
 }

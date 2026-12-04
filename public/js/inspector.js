@@ -2,7 +2,7 @@ import { $, h, plural } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
-import { codeName } from './shared.js';
+import { codeName, className } from './shared.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
 const BODY_TYPES = ['image', 'rectangle', 'ellipse', 'zone', 'text'];
@@ -266,7 +266,10 @@ export const inspector = {
     },
 
     sceneProps(meta) {
-        const props = [this.prop('Class', this.text({ get: () => editor.active, set: (value) => this.renameSceneTo(value), placeholder: 'Scene class name' }))];
+        const props = [
+            this.prop('Class', this.text({ get: () => editor.active, set: (value) => this.renameSceneTo(value), placeholder: 'Scene class name' })),
+            this.prop('Key', this.text({ get: () => meta.key || '', set: (value) => editor.setSceneKey(value), placeholder: className(editor.active) })),
+        ];
         props.push(...this.blankSceneProps(meta));
         const isStart = editor.project.startScene === editor.active;
         props.push(this.prop('Start', isStart
@@ -492,6 +495,7 @@ export const inspector = {
                 this.checkbox('X', () => object.flipX, set('flipX', 'Flip')),
                 this.checkbox('Y', () => object.flipY, set('flipY', 'Flip')))),
             this.prop('Tint', this.color(object.tint, set('tint', 'Tint')), tinted ? miniButton('Clear', () => set('tint', 'Clear tint')('#ffffff')) : null),
+            this.prop('Tint fill', this.checkbox('Solid colour (setTintFill)', () => object.tintFill, (value) => set('tintFill', 'Tint fill')(value || undefined))),
             this.texturePreview(object, atlas),
         ]);
     },

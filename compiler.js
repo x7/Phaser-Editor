@@ -186,11 +186,29 @@ function createLines(object, v) {
     if (object.flipY) {
         ret.push(`${v}.flipY = true;`);
     }
-    if (object.tint && object.tint.toLowerCase() !== '#ffffff') {
-        ret.push(`${v}.setTint(${hexColor(object.tint)});`);
+
+    return [...ret, ...tintLines(object, v)];
+}
+
+function tintLines(object, v) {
+    if(object.tintFill) {
+        return [
+            `${v}.setTint(${hexColor(object.tint)});`,
+            '// fill tint: tintFill is Phaser 3, tintMode (Phaser.TintModes.FILL) is Phaser 4',
+            `${v}.tintFill = true;`,
+            `${v}.tintMode = 1;`,
+        ];
     }
 
-    return ret;
+    if(object.tint && object.tint.toLowerCase() !== '#ffffff') {
+        return [`${v}.setTint(${hexColor(object.tint)});`];
+    }
+
+    return [];
+}
+
+function sceneKey(scene) {
+    return scene.key || className(scene.name);
 }
 
 function displayLines(object, v) {
@@ -275,7 +293,7 @@ function interactionLines(doc, project, vars) {
     const rules = doc.interactions || [];
     const ret = rules.length ? ['', '// interactions'] : [];
     const interactive = new Set();
-    const sceneNames = new Map(project.scenes.map((item) => [item.name, className(item.name)]));
+    const sceneNames = new Map(project.scenes.map((item) => [item.name, sceneKey(item)]));
     for (const rule of rules) {
         const source = vars.get(rule.source.ref);
         const object = doc.objects.find((item) => item.id === rule.source.ref);
@@ -382,7 +400,7 @@ function compileScene(project, scene, doc, previous, atlases = {}) {
 
 ${settings.format === 'module' ? 'export default ' : ''}class ${cls} extends Phaser.Scene {
 	constructor() {
-		super(${js(cls)});
+		super(${js(sceneKey(scene))});
 
 		/* START-USER-CTR-CODE */${keep(blocks.constructor)}/* END-USER-CTR-CODE */
 	}

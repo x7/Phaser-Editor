@@ -128,7 +128,7 @@ export function selectionIncludes(selection, target) {
 function viewKey(view) {
     return [
         view.type, view.x, view.y, view.scaleX, view.scaleY, view.rotation, view.alpha, view.visible, view.depth,
-        view.originX, view.originY, view.flipX, view.flipY, view.tintTopLeft, view.width, view.height,
+        view.originX, view.originY, view.flipX, view.flipY, view.tintTopLeft, view.tintFill, view.width, view.height,
         view.tilePositionX, view.tilePositionY, view.tileScaleX, view.tileScaleY,
         view.texture && view.texture.key, view.frame && view.frame.name,
         view.fillColor, view.fillAlpha, view.strokeColor, view.strokeAlpha, view.lineWidth, view.isFilled, view.isStroked,
@@ -510,6 +510,9 @@ export class Viewport {
             view.setFlip(Boolean(object.flipX), Boolean(object.flipY));
             const tinted = object.tint && object.tint.toLowerCase() !== '#ffffff';
             view.setTint(tinted ? hexNumber(object.tint) : 0xffffff);
+            if(object.tintFill) {
+                view.setTintFill(hexNumber(object.tint));
+            }
         }
         view.setScale(object.scaleX ?? 1, object.scaleY ?? 1);
         view.setAlpha(object.alpha ?? 1);

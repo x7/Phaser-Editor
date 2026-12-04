@@ -301,12 +301,13 @@ function listProjects() {
 function sceneTemplate(body) {
     const size = (value, fallback) => Math.max(16, Math.min(SIZE_LIMIT, Math.round(Number(value) || fallback)));
     const background = /^#[0-9a-f]{6}$/i.test(body.background || '') ? body.background : DEFAULT_BACKGROUND;
+    const key = typeof body.key === 'string' ? body.key.trim() : '';
 
-    return { width: size(body.width, 1280), height: size(body.height, 720), background };
+    return { width: size(body.width, 1280), height: size(body.height, 720), background, key: key || undefined };
 }
 
 function sceneMetaFrom(name, scene) {
-    return { name, width: scene.width, height: scene.height, background: scene.background };
+    return { name, width: scene.width, height: scene.height, background: scene.background, key: scene.key };
 }
 
 function sceneNameFor(project) {
@@ -650,7 +651,7 @@ const PROJECT_ROUTES = {
         const project = readJson(ctx.projectFile);
         const meta = project.scenes.find((scene) => scene.name === name) || {};
         // size and colour go in the file too, so a .scene copied into another project keeps them
-        writeScene(sceneFile(ctx.directory, name), { ...(await readJsonBody(request)), width: meta.width, height: meta.height, background: meta.background });
+        writeScene(sceneFile(ctx.directory, name), { ...(await readJsonBody(request)), width: meta.width, height: meta.height, background: meta.background, key: meta.key });
         saveProject(ctx.projectFile, project);
 
         return { saved: true };

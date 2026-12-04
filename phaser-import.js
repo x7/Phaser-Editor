@@ -78,6 +78,10 @@ function imageObject(object, offset, assets) {
         flipY: Boolean(object.flipY),
         tint: typeof object.tintTopLeft === 'string' ? object.tintTopLeft : '#ffffff',
     };
+    if(object.tintMode === 1 || object.tintFill === true) {
+        ret.tintFill = true;
+    }
+
     if(ARCADE_TYPES.has(object.type)) {
         ret.body = 'dynamic';
     }
@@ -195,6 +199,7 @@ function convertPhaserScene(source, assets) {
             width: settings.borderWidth || 800,
             height: settings.borderHeight || 600,
             background: DEFAULT_BACKGROUND,
+            key: typeof settings.sceneKey === 'string' && settings.sceneKey.trim() ? settings.sceneKey.trim() : undefined,
         },
         skipped: out.skipped,
     };

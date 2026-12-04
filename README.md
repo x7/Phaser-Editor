@@ -35,7 +35,7 @@ Every project is a folder inside `projects/`, next to the editor. Each scene is 
 
 The editor keeps an eye on the project folder while it's open. Copy a `.scene` from another project into `scenes`, drop images or atlases into `assets`, or add your own `.js` files anywhere in `export` and they show up within a second or two. Delete them and they disappear. A `.scene` file remembers its size and background, so copying one between projects keeps it the way it was. Every saved `.scene` also ends with a `meta` block naming the app, its version and the repo, like the one Atlas Packer puts in its atlas files.
 
-Scenes made in the real Phaser Editor can be brought over the same way. Copy the atlases and images the scene uses into `assets` first, then drop its `.scene` file into `scenes`. The editor converts it on the spot (images, sprites, arcade sprites, tile sprites, rectangles, ellipses, text and bitmap text, with containers flattened) and keeps the untouched original next to it as `.scene.original`. Objects the game keeps invisible, like the 0.001 alpha rectangles cpps uses as hit areas, are hidden in the scene view just like hidden objects, but stay in the Outline so you can still select and edit them.
+Scenes made in the real Phaser Editor can be brought over the same way. Copy the atlases and images the scene uses into `assets` first, then drop its `.scene` file into `scenes`. The editor converts it on the spot (images, sprites, arcade sprites, tile sprites, rectangles, ellipses, text and bitmap text, with containers flattened, keeping each scene's key and fill tints) and keeps the untouched original next to it as `.scene.original`. Objects the game keeps invisible, like the 0.001 alpha rectangles cpps uses as hit areas, are hidden in the scene view just like hidden objects, but stay in the Outline so you can still select and edit them.
 
 ## Using the editor
 
@@ -50,13 +50,15 @@ Pick a tool from the toolbar and click or drag in the scene:
 
 Holding Space or the middle mouse button also moves the view with any tool, and the mouse wheel zooms.
 
-Click empty space inside the scene and the Inspector shows the scene itself: its class name, size, background colour and whether the game starts there. Click an object and it shows that object's position, size, colours, text style, physics body and so on. Drag a field's label left or right to scrub the number.
+Click empty space inside the scene and the Inspector shows the scene itself: its class name, size, background colour and whether the game starts there. The **Key** is the name `this.scene.start()` uses. Leave it empty and it's the class name, or give it its own like Phaser Editor does (`Beach` with the key `BeachScene`). Click an object and it shows that object's position, size, colours, text style, physics body and so on. Drag a field's label left or right to scrub the number.
 
 The Outline lists everything in the scene. Drag rows to change the order, double click to rename, and use the eye and lock icons to hide or lock objects. Hidden objects disappear from the scene view completely but stay in the Outline.
 
 **Lists** group objects into an array in your code, the way Phaser Editor does. Select some objects, click **+ New** in the Lists section of the Inspector and name it `coins`, and the scene gets a `this.coins` field holding all of them, which is handy for colliders and loops. Tick or untick a list to add or remove the selection. Click empty space to see every list in the scene, where you can rename, select or delete them, and set each one's scope like an object's: Class or Public make it a field, Local keeps it as a `const` inside `editorCreate`.
 
 Any image can become a **tile sprite**, Phaser Editor's TileSprite: tick **Repeat** in the Texture section and the texture repeats to fill its size instead of stretching, which is handy for floors, walls and scrolling backgrounds. The corner handles then change its width and height, and **Tile offset** and **Tile scale** move and resize the pattern inside it.
+
+Tick **Tint fill** under Tint and the image is painted in the tint colour as a solid shape, Phaser's `setTintFill`, handy for colour swatches and flash effects.
 
 With two or more objects selected, the **Align** buttons line them up with each other. With just one, **Align to scene** snaps it to the scene's edges or centre.
 
@@ -88,6 +90,8 @@ You can see these files in the **code** section of the Files panel. Click one an
 Each scene class has two marked areas that belong to you, between `START-USER-CODE` and `END-USER-CODE`, plus a smaller one in the constructor. Anything you write there is kept every time the file is regenerated. Everything else is rewritten from the editor. Objects set to Class or Public scope become fields like `this.player`, and spawn points are available as `this.points.name`. A name Phaser already uses on the scene, like `time`, `sound` or `input`, gets an underscore (`this.time_`) so it doesn't replace the scene's own. A scene named after something the browser already has, like `Image` or `Map`, gets `Scene` on the end of its class (`ImageScene`) for the same reason.
 
 **Play** (`Ctrl+Enter`) saves and opens the current scene in a new tab. To put the game online, upload the `export` folder to any static host.
+
+The generated scenes run on both Phaser 3 and Phaser 4. The export comes with Phaser 3.90 in `lib/phaser.min.js`; for Phaser 4, swap that file for a Phaser 4 build or load the scene classes in your own Phaser 4 game.
 
 Game wide settings such as the game size, scale mode, pixel art, Arcade physics and gravity, and whether the code uses script tags or ES modules are under **Project settings** (the sliders icon in the toolbar).
 

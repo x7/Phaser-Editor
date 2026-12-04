@@ -283,6 +283,20 @@ Object.assign(editor, {
         inspector.render();
     },
 
+    async setSceneKey(value) {
+        const meta = this.sceneMeta(this.active);
+        const key = String(value).trim();
+        const wanted = key || className(meta.name);
+        const clash = this.project.scenes.find((scene) => scene !== meta && (scene.key || className(scene.name)) === wanted);
+        if(clash) {
+            this.setStatus(`${clash.name} already uses the key ${wanted}`, 'error');
+            inspector.render();
+            return;
+        }
+
+        await this.setSceneProps({ key: key || undefined });
+    },
+
     async renameScene(name) {
         const answer = await promptDialog('Rename scene', 'Scene name (class name)', name, 'Rename');
         if (answer) {

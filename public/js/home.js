@@ -20,6 +20,7 @@ let selected = null;
 let filter = '';
 let sortBy = store.get('pse:sort', 'edited');
 const docs = new Map();
+const atlases = new Map();
 let drawQueue = [];
 
 function startScene(project) {
@@ -61,9 +62,20 @@ function sceneDoc(slug, name) {
     return docs.get(key);
 }
 
-function canvasFor(scene, getDoc, base, className) {
+function projectAtlases(slug) {
+    if(!atlases.has(slug)) {
+        atlases.set(slug, api.get(`/api/projects/${encodeURIComponent(slug)}/atlases`).catch(() => []));
+    }
+
+    return atlases.get(slug);
+}
+
+function canvasFor(scene, getDoc, base, className, getAtlases = async () => []) {
     const canvas = h('canvas', { class: className + ' drawn' });
-    drawQueue.push(async () => drawScene(canvas, scene, await getDoc(), base));
+    drawQueue.push(async () => {
+        const [doc, list] = await Promise.all([getDoc(), getAtlases()]);
+        drawScene(canvas, scene, doc, base, list);
+    });
 
     return canvas;
 }
@@ -85,7 +97,7 @@ function scenePreview(project, scene, className) {
     if (scene.thumb) {
         return h('div', { class: className, style: `background-image: url("${scene.thumb}")` });
     }
-    return canvasFor(scene, () => sceneDoc(project.slug, scene.name), `/projects/${encodeURIComponent(project.slug)}/`, className);
+    return canvasFor(scene, () => sceneDoc(project.slug, scene.name), `/projects/${encodeURIComponent(project.slug)}/`, className, () => projectAtlases(project.slug));
 }
 
 function projectPreview(project, className) {
@@ -111,6 +123,7 @@ async function load(keepSelection = true) {
     const pending = [api.get('/api/projects'), api.get('/api/info'), templates.length ? templates : api.get('/api/templates')];
     [projects, info, templates] = await Promise.all(pending);
     docs.clear();
+    atlases.clear();
     if (!keepSelection || !projects.some((project) => project.slug === selected)) {
         selected = projects[0] ? projects[0].slug : null;
     }

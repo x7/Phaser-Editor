@@ -234,10 +234,10 @@ export const inspector = {
         const range = h('input', { type: 'range', min: 0, max: 1, step: 0.01 });
         this.bindings.push({ input: range, get, places: 2 });
         let before = null;
-        range.addEventListener('pointerdown', () => {
-            before = editor.snapshot();
+        range.addEventListener('input', () => {
+            before = before || editor.snapshot();
+            live(Number(range.value));
         });
-        range.addEventListener('input', () => live(Number(range.value)));
         range.addEventListener('change', () => {
             const snap = before;
             before = null;

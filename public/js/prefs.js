@@ -33,6 +33,7 @@ export const DEFAULTS = {
     reopenScene: true,
     showStatusPointer: true,
     homeView: 'list',
+    version: 2,
 };
 
 const OLD_DEFAULTS = { accent: ['#3b82f6', '#e8a13a'], fontSize: [12], viewportColor: ['#131417', '#0f0f0f'], viewportBackground: ['solid'], autosave: [0] };
@@ -42,11 +43,18 @@ const listeners = new Set();
 
 function load() {
     const saved = { ...store.get(KEY, {}) };
-    for (const [key, values] of Object.entries(OLD_DEFAULTS)) {
-        if (values.includes(saved[key])) {
+    if(saved.version === DEFAULTS.version) {
+        return { ...DEFAULTS, ...saved };
+    }
+
+    for(const [key, values] of Object.entries(OLD_DEFAULTS)) {
+        if(values.includes(saved[key])) {
             delete saved[key];
         }
     }
+
+    saved.version = DEFAULTS.version;
+    store.set(KEY, saved);
 
     return { ...DEFAULTS, ...saved };
 }

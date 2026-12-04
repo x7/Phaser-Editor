@@ -24,7 +24,7 @@ export function className(name) {
 const RESERVED = new Set(['points', 'this', 'class', 'const', 'let', 'var', 'new', 'function', 'return', 'scene',
     'default', 'delete', 'in', 'of', 'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'break', 'continue', 'try',
     'catch', 'finally', 'throw', 'typeof', 'instanceof', 'void', 'with', 'yield', 'await', 'import', 'export', 'super',
-    'extends', 'static', 'enum', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'window', 'document', 'Phaser',
+    'extends', 'static', 'enum', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'window', 'document', 'Phaser', 'Math', 'console',
     'sys', 'game', 'anims', 'cache', 'registry', 'sound', 'textures', 'events', 'cameras', 'add', 'make', 'children',
     'lights', 'data', 'input', 'load', 'time', 'tweens', 'physics', 'matter', 'scale', 'plugins', 'renderer',
     'constructor', 'init', 'preload', 'create', 'update', 'editorPreload', 'editorCreate', 'camera', 'arguments', 'eval',

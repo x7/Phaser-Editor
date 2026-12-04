@@ -15,6 +15,36 @@ function loadImage(url) {
     return images.get(url);
 }
 
+function sourceKey(object) {
+    return object.frame ? object.asset + '#' + object.frame : object.asset;
+}
+
+function cropFrame(page, frame) {
+    const canvas = document.createElement('canvas');
+    canvas.width = frame.w;
+    canvas.height = frame.h;
+    canvas.getContext('2d').drawImage(page, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
+
+    return canvas;
+}
+
+async function loadSource(key, base, atlases) {
+    const [asset, name] = key.split(/#(.*)/s);
+    if(!name) {
+        return loadImage(base + asset);
+    }
+
+    const atlas = atlases.find((item) => item.url === asset);
+    const frame = atlas && atlas.frames.find((item) => item.name === name);
+    if(!frame) {
+        return null;
+    }
+
+    const page = await loadImage(base + frame.image);
+
+    return page && cropFrame(page, frame);
+}
+
 function fontFor(object, size) {
     const family = object.font || 'Arial';
     const generic = /(sans-serif|serif|monospace)\s*$/.test(family);
@@ -104,7 +134,7 @@ function drawObject(ctx, object, loaded) {
         rectangle: () => drawShape(ctx, object),
         ellipse: () => drawShape(ctx, object),
         text: () => drawText(ctx, object),
-        image: () => drawImage(ctx, object, loaded.get(object.asset)),
+        image: () => drawImage(ctx, object, loaded.get(sourceKey(object))),
     };
     painters[object.type]?.();
     ctx.restore();
@@ -120,7 +150,7 @@ function drawSizeLabel(ctx, width, height, outWidth, outHeight) {
     ctx.textAlign = 'start';
 }
 
-export function drawScene(canvas, scene, doc, assetBase = '') {
+export function drawScene(canvas, scene, doc, assetBase = '', atlases = []) {
     const width = scene.width || 1280;
     const height = scene.height || 720;
     const box = canvas.getBoundingClientRect();
@@ -154,8 +184,9 @@ export function drawScene(canvas, scene, doc, assetBase = '') {
         }
     };
 
-    const assets = [...new Set(objects.filter((object) => object.type === 'image' && object.asset).map((object) => object.asset))];
-    const pending = assets.map((asset) => loadImage(assetBase + asset).then((image) => loaded.set(asset, image)));
+    const images = objects.filter((object) => object.type === 'image' && object.asset);
+    const keys = [...new Set(images.map(sourceKey))];
+    const pending = keys.map((key) => loadSource(key, assetBase, atlases).then((image) => loaded.set(key, image)));
     paint();
     if (pending.length) {
         Promise.all(pending).then(paint);

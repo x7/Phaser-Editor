@@ -1,5 +1,5 @@
 import { rgba } from './ui.js';
-import { DEFAULT_BACKGROUND } from './shared.js';
+import { DEFAULT_BACKGROUND, isThreeSlice } from './shared.js';
 
 const images = new Map();
 
@@ -112,6 +112,11 @@ function drawImage(ctx, object, image) {
         return;
     }
 
+    if(object.slice) {
+        drawSlices(ctx, object, image);
+        return;
+    }
+
     ctx.drawImage(image, -image.width * (object.originX ?? 0.5), -image.height * (object.originY ?? 0.5));
 }
 
@@ -123,6 +128,24 @@ function drawTiles(ctx, object, image) {
     ctx.translate(-object.width * (object.originX ?? 0.5), -object.height * (object.originY ?? 0.5));
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, object.width, object.height);
+}
+
+function sliceSpans(size, start, end, full) {
+    const middle = Math.max(0, full - start - end);
+
+    return [[0, start, 0, start], [start, middle, start, Math.max(0, size - start - end)], [start + middle, end, size - end, end]];
+}
+
+function drawSlices(ctx, object, image) {
+    const cols = sliceSpans(object.width, object.leftWidth || 0, object.rightWidth || 0, image.width);
+    const three = isThreeSlice(object);
+    const height = three ? image.height : object.height;
+    const rows = three ? [[0, image.height, 0, height]] : sliceSpans(height, object.topHeight || 0, object.bottomHeight || 0, image.height);
+    ctx.translate(-object.width * (object.originX ?? 0.5), -height * (object.originY ?? 0.5));
+    const pieces = rows.flatMap(([sy, sh, dy, dh]) => cols.map(([sx, sw, dx, dw]) => [sx, sy, sw, sh, dx, dy, dw, dh]));
+    for(const piece of pieces.filter((item) => item[2] > 0 && item[3] > 0 && item[6] > 0 && item[7] > 0)) {
+        ctx.drawImage(image, ...piece);
+    }
 }
 
 function drawObject(ctx, object, loaded) {

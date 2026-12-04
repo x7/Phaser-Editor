@@ -46,6 +46,28 @@ export function slugify(name) {
 
 export const DEFAULT_BACKGROUND = '#1e2229';
 
+export const SLICE_KEYS = ['leftWidth', 'rightWidth', 'topHeight', 'bottomHeight'];
+
+export function hasOwnSize(object) {
+    return Boolean(object.tile || object.slice);
+}
+
+export function isThreeSlice(object) {
+    return Boolean(object.slice && !object.topHeight && !object.bottomHeight);
+}
+
+export function imageKind(object) {
+    if(object.slice) {
+        return 'Nine slice';
+    }
+
+    if(object.tile) {
+        return 'Tile sprite';
+    }
+
+    return null;
+}
+
 export function emptyScene() {
     return { version: 2, nextId: 1, objects: [], interactions: [], lists: [], settings: {} };
 }

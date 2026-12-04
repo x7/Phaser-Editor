@@ -90,7 +90,27 @@ function imageObject(object, offset, assets) {
         Object.assign(ret, tileProps(object));
     }
 
+    if(object.type === 'NineSlice' || object.type === 'ThreeSlice') {
+        Object.assign(ret, sliceProps(object));
+    }
+
     return ret;
+}
+
+function sliceProps(object) {
+    const three = object.type === 'ThreeSlice';
+
+    return {
+        slice: true,
+        flipX: false,
+        flipY: false,
+        width: object.width ?? 64,
+        height: object.height ?? 64,
+        leftWidth: object.leftWidth ?? 10,
+        rightWidth: object.rightWidth ?? 10,
+        topHeight: three ? 0 : object.topHeight ?? 10,
+        bottomHeight: three ? 0 : object.bottomHeight ?? 10,
+    };
 }
 
 function tileProps(object) {

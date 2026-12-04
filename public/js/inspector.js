@@ -2,7 +2,7 @@ import { $, h, plural } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
-import { codeName, className } from './shared.js';
+import { codeName, className, hasOwnSize, imageKind, isThreeSlice } from './shared.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
 const BODY_TYPES = ['image', 'rectangle', 'ellipse', 'zone', 'text'];
@@ -407,8 +407,9 @@ export const inspector = {
         if (scaled) {
             rows.push(this.numberPair('Scale', ['scaleX', 'scaleY'], (key) => field(key, 'Scale', 1), { step: 0.01, places: 3 }));
         }
-        if (SHAPE_TYPES.includes(object.type) || object.tile) {
-            rows.push(this.numberPair('Size', ['width', 'height'], (key) => field(key, 'Resize'), { axes: ['W', 'H'], min: 1 }));
+        if(SHAPE_TYPES.includes(object.type) || hasOwnSize(object)) {
+            const keys = isThreeSlice(object) ? ['width'] : ['width', 'height'];
+            rows.push(this.numberPair('Size', keys, (key) => field(key, 'Resize'), { axes: ['W', 'H'], min: 1 }));
         }
         if (object.type !== 'point') {
             rows.push(this.prop('Angle', this.number({ axis: '°', title: 'angle', ...field('angle', 'Rotate', 0) })));
@@ -457,14 +458,21 @@ export const inspector = {
         return h('div', { class: 'block', style: 'width: 100%; margin-top: 8px; cursor: default' }, h('div', { class: 'thumb', style: 'aspect-ratio: auto; height: 120px' }, picture));
     },
 
-    // turning it on starts the tile sprite at the size the image has now
-    setTiled(object, value) {
+    // turning it on starts the tile sprite or nine slice at the size the image has now
+    setImageKind(object, kind, value) {
         const view = editor.viewport.views.get(object.id);
-        editor.change(value ? 'Make tile sprite' : 'Make image', () => {
-            object.tile = value || undefined;
-            if(value && !object.width) {
-                object.width = Math.round(view && !view.pending ? view.width : 64);
-                object.height = Math.round(view && !view.pending ? view.height : 64);
+        editor.change(value ? 'Make ' + (kind === 'tile' ? 'tile sprite' : 'nine slice') : 'Make image', () => {
+            delete object.tile;
+            delete object.slice;
+            if(!value) {
+                return;
+            }
+
+            object[kind] = true;
+            object.width = object.width || Math.round(view && !view.pending ? view.width : 64);
+            object.height = object.height || Math.round(view && !view.pending ? view.height : 64);
+            if(kind === 'slice' && object.leftWidth === undefined) {
+                Object.assign(object, { leftWidth: 10, rightWidth: 10, topHeight: 10, bottomHeight: 10 });
             }
         });
     },
@@ -483,17 +491,26 @@ export const inspector = {
             rows.push(this.prop('Frame', this.select(frames, object.frame, (value) => this.setTexture(object, object.asset, value))));
         }
         const tinted = object.tint && object.tint !== '#ffffff';
-        rows.push(this.prop('Repeat', this.checkbox('Tile sprite (repeats to fill its size)', () => object.tile, (value) => this.setTiled(object, value))));
+        rows.push(this.prop('Repeat', this.checkbox('Tile sprite (repeats to fill its size)', () => object.tile, (value) => this.setImageKind(object, 'tile', value))));
         if(object.tile) {
             rows.push(this.numberPair('Tile offset', ['tilePositionX', 'tilePositionY'], (key) => fields.field(key, 'Tile offset', 0)));
             rows.push(this.numberPair('Tile scale', ['tileScaleX', 'tileScaleY'], (key) => fields.field(key, 'Tile scale', 1), { step: 0.01, places: 3 }));
         }
 
+        rows.push(this.prop('Slice', this.checkbox('Nine slice (corners keep their size)', () => object.slice, (value) => this.setImageKind(object, 'slice', value))));
+        if(object.slice) {
+            rows.push(this.numberPair('Left / right', ['leftWidth', 'rightWidth'], (key) => fields.field(key, 'Slice', 0), { axes: ['L', 'R'], min: 0 }));
+            rows.push(this.numberPair('Top / bottom', ['topHeight', 'bottomHeight'], (key) => fields.field(key, 'Slice', 0), { axes: ['T', 'B'], min: 0 }));
+        }
+
+        if(!object.slice) {
+            rows.push(this.prop('Flip', h('div', { class: 'checks' },
+                this.checkbox('X', () => object.flipX, set('flipX', 'Flip')),
+                this.checkbox('Y', () => object.flipY, set('flipY', 'Flip')))));
+        }
+
         return this.section('Texture', [
             ...rows,
-            this.prop('Flip', h('div', { class: 'checks' },
-                this.checkbox('X', () => object.flipX, set('flipX', 'Flip')),
-                this.checkbox('Y', () => object.flipY, set('flipY', 'Flip')))),
             this.prop('Tint', this.color(object.tint, set('tint', 'Tint')), tinted ? miniButton('Clear', () => set('tint', 'Clear tint')('#ffffff')) : null),
             this.prop('Tint fill', this.checkbox('Solid colour (setTintFill)', () => object.tintFill, (value) => set('tintFill', 'Tint fill')(value || undefined))),
             this.texturePreview(object, atlas),
@@ -589,7 +606,7 @@ export const inspector = {
     renderObject(panel, object) {
         const fields = this.objectFields(object);
         const assetName = object.asset ? ' · ' + (object.frame || object.asset.replace('assets/', '')) : '';
-        panel.append(this.card(object.type, TYPE_LETTERS[object.type], object.name, (object.tile ? 'Tile sprite' : TYPE_NAMES[object.type]) + assetName));
+        panel.append(this.card(object.type, TYPE_LETTERS[object.type], object.name, (imageKind(object) || TYPE_NAMES[object.type]) + assetName));
         panel.append(this.variableSection(object, fields));
         panel.append(this.transformSection(object, fields));
         panel.append(this.visibilitySection(object, fields));

@@ -1,4 +1,4 @@
-const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND } = require('./public/js/shared.js');
+const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize } = require('./public/js/shared.js');
 
 const USER_BLOCKS = {
     head: [null, '/* START OF COMPILED CODE */'],
@@ -87,10 +87,14 @@ function extractUserBlocks(source) {
 const PHASER_TYPES = {
     image: 'Phaser.GameObjects.Image', text: 'Phaser.GameObjects.Text', zone: 'Phaser.GameObjects.Zone',
     rectangle: 'Phaser.GameObjects.Rectangle', ellipse: 'Phaser.GameObjects.Ellipse', point: '{ x: number, y: number }',
-    tile: 'Phaser.GameObjects.TileSprite',
+    tile: 'Phaser.GameObjects.TileSprite', slice: 'Phaser.GameObjects.NineSlice',
 };
 
 function phaserType(object) {
+    if(object.slice) {
+        return PHASER_TYPES.slice;
+    }
+
     return PHASER_TYPES[object.tile ? 'tile' : object.type];
 }
 
@@ -156,6 +160,24 @@ function tileLines(object, v, pos, frame) {
     return ret;
 }
 
+function sliceLines(object, v, pos, frame) {
+    const margins = SLICE_KEYS.map((key) => num(object[key] || 0)).join(', ');
+
+    return [`const ${v} = this.add.nineslice(${pos}, ${js(object.asset)}, ${frame ? js(object.frame) : 'undefined'}, ${num(object.width)}, ${num(object.height)}, ${margins});`];
+}
+
+function imageLines(object, v, pos, frame) {
+    if(object.slice) {
+        return sliceLines(object, v, pos, frame);
+    }
+
+    if(object.tile) {
+        return tileLines(object, v, pos, frame);
+    }
+
+    return [`const ${v} = this.add.image(${pos}, ${js(object.asset)}${frame});`];
+}
+
 function createLines(object, v) {
     const pos = `${num(object.x)}, ${num(object.y)}`;
     if (object.type === 'text') {
@@ -176,14 +198,14 @@ function createLines(object, v) {
         return ret;
     }
     const frame = object.frame ? ', ' + js(object.frame) : '';
-    const ret = object.tile ? tileLines(object, v, pos, frame) : [`const ${v} = this.add.image(${pos}, ${js(object.asset)}${frame});`];
+    const ret = imageLines(object, v, pos, frame);
     if ((object.originX ?? 0.5) !== 0.5 || (object.originY ?? 0.5) !== 0.5) {
         ret.push(`${v}.setOrigin(${num(object.originX ?? 0.5)}, ${num(object.originY ?? 0.5)});`);
     }
-    if (object.flipX) {
+    if(object.flipX && !object.slice) {
         ret.push(`${v}.flipX = true;`);
     }
-    if (object.flipY) {
+    if(object.flipY && !object.slice) {
         ret.push(`${v}.flipY = true;`);
     }
 
@@ -302,7 +324,7 @@ function interactionLines(doc, project, vars) {
         }
         if (!interactive.has(source)) {
             interactive.add(source);
-            ret.push(`${source}.setInteractive(${object.type === 'image' && !object.tile ? '{ useHandCursor: true, pixelPerfect: true }' : '{ useHandCursor: true }'});`);
+            ret.push(`${source}.setInteractive(${object.type === 'image' && !hasOwnSize(object) ? '{ useHandCursor: true, pixelPerfect: true }' : '{ useHandCursor: true }'});`);
         }
         const target = rule.target && rule.target.kind !== 'self' ? vars.get(rule.target.ref) : source;
         const action = target ? compileAction(rule, target, sceneNames) : null;

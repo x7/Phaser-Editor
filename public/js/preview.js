@@ -89,6 +89,7 @@ function drawText(ctx, object) {
     const size = object.fontSize || 20;
     const lines = String(object.text || '').split('\n');
     ctx.font = fontFor(object, size);
+    ctx.letterSpacing = (object.letterSpacing || 0) + 'px';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
 

@@ -183,6 +183,7 @@ function textObject(object, offset) {
         ...shadowProps(object),
         align: object.align || 'left',
         lineSpacing: object.lineSpacing || 0,
+        letterSpacing: object.letterSpacing || 0,
         wrapWidth: object.wordWrapWidth || 0,
         ...(object.fontStyle ? { fontStyle: object.fontStyle } : {}),
         originX: object.originX ?? 0,

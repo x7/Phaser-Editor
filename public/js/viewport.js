@@ -526,6 +526,7 @@ export class Viewport {
             });
             view.setWordWrapWidth(object.wrapWidth || null);
             view.setLineSpacing(object.lineSpacing || 0);
+            view.setLetterSpacing(object.letterSpacing || 0);
         }
         if (view.setOrigin && !view.pending) {
             view.setOrigin(object.originX ?? 0.5, object.originY ?? 0.5);
@@ -824,6 +825,7 @@ export class Viewport {
             font: `${object.fontStyle || ''} ${(object.fontSize || 20) * scale}px ${object.font || 'Arial'}`,
             color: object.color || '#ffffff',
             textAlign: object.align || 'left',
+            letterSpacing: (object.letterSpacing || 0) * scale + 'px',
             transform: `translate(${-(object.originX ?? 0.5) * 100}%, ${-(object.originY ?? 0.5) * 100}%) rotate(${object.angle || 0}deg)`,
             transformOrigin: `${(object.originX ?? 0.5) * 100}% ${(object.originY ?? 0.5) * 100}%`,
         });

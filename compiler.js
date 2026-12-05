@@ -84,6 +84,11 @@ function extractUserBlocks(source) {
     return blocks;
 }
 
+const TEXT_SPACING = [
+    ['lineSpacing', 'setLineSpacing'],
+    ['letterSpacing', 'setLetterSpacing'],
+];
+
 const PHASER_TYPES = {
     image: 'Phaser.GameObjects.Image', text: 'Phaser.GameObjects.Text', zone: 'Phaser.GameObjects.Zone',
     rectangle: 'Phaser.GameObjects.Rectangle', ellipse: 'Phaser.GameObjects.Ellipse', point: '{ x: number, y: number }',
@@ -184,13 +189,17 @@ function imageLines(object, v, pos, frame) {
     return [`const ${v} = this.add.image(${pos}, ${js(object.asset)}${frame});`];
 }
 
+function spacingLines(object, v) {
+    return TEXT_SPACING.filter(([key]) => object[key]).map(([key, method]) => `${v}.${method}(${num(object[key])});`);
+}
+
 function createLines(object, v) {
     const pos = `${num(object.x)}, ${num(object.y)}`;
     if (object.type === 'text') {
         return [
             `const ${v} = this.add.text(${pos}, ${js(object.text || '')}, { ${textStyle(object)} });`,
             `${v}.setOrigin(${num(object.originX ?? 0.5)}, ${num(object.originY ?? 0.5)});`,
-            ...(object.lineSpacing ? [`${v}.setLineSpacing(${num(object.lineSpacing)});`] : []),
+            ...spacingLines(object, v),
         ];
     }
     if (object.type === 'zone') {

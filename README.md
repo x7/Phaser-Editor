@@ -64,7 +64,7 @@ Tick **Tint fill** under Tint and the image is painted in the tint colour as a s
 
 Text can have a **shadow**: tick **Fill**, **Outline** or both next to Shadow in the Text section, then set its offset, blur and colour. Phaser doesn't make the text bigger for its shadow, so a big offset gets cut off at the edges.
 
-With two or more objects selected, the **Align** buttons line them up with each other. With just one, **Align to scene** snaps it to the scene's edges or centre.
+With two or more objects selected, the **Align** buttons line them up with each other. With just one, **Align to scene** snaps it to the scene's edges or centre. With three or more, the **Distribute** buttons under them space the objects out with equal gaps, keeping the outer two where they are.
 
 The **Data** section stores your own values on an object, like `hp` = `3` or `door` = `kitchen`. They're set with `setData` in the generated code, so your game reads them back with `getData('hp')`. Numbers and `true`/`false` stay numbers and booleans, anything else is a string.
 

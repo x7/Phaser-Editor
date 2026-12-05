@@ -781,6 +781,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 
 .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .align-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.align-grid.distribute { grid-template-columns: repeat(2, 1fr); margin-top: 4px; }
 .align-grid button { height: 28px; border: 0; border-radius: var(--r-sm); background: var(--field); color: var(--muted); cursor: pointer; }
 .align-grid button:hover { color: var(--accent); background: var(--pane-3); }
 .note { margin: 8px 0 0; color: var(--faint); font-size: 12px; line-height: 1.5; }

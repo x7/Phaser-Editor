@@ -531,8 +531,9 @@ async function duplicateProject({ request, ctx }) {
     const body = await readJsonBody(request);
     const name = body.name || project.name + ' copy';
     const copySlug = uniqueSlug(name);
-    const exportDir = path.join(ctx.directory, 'export');
-    fs.cpSync(ctx.directory, path.join(PROJECTS_DIR, copySlug), { recursive: true, filter: (from) => !from.startsWith(exportDir) });
+    const skip = ['lib', 'assets'].map((folder) => path.join(ctx.directory, 'export', folder));
+    const wanted = (from) => !skip.some((folder) => from === folder || from.startsWith(folder + path.sep));
+    fs.cpSync(ctx.directory, path.join(PROJECTS_DIR, copySlug), { recursive: true, filter: wanted });
 
     const copyFile = path.join(PROJECTS_DIR, copySlug, 'project.json');
     const copy = readJson(copyFile);

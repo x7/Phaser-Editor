@@ -800,6 +800,26 @@ Object.assign(editor, {
         });
     },
 
+    distribute(axis) {
+        const boxes = this.selectedObjects().filter((object) => !object.locked)
+            .map((object) => ({ object, box: this.viewport.worldBounds({ kind: 'object', id: object.id }) })).filter((item) => item.box);
+        if(boxes.length < 3) {
+            return;
+        }
+
+        const [min, max] = axis === 'x' ? ['minX', 'maxX'] : ['minY', 'maxY'];
+        boxes.sort((a, b) => (a.box[min] + a.box[max]) - (b.box[min] + b.box[max]));
+        const sizes = boxes.reduce((sum, item) => sum + item.box[max] - item.box[min], 0);
+        const gap = (boxes[boxes.length - 1].box[max] - boxes[0].box[min] - sizes) / (boxes.length - 1);
+        let pos = boxes[0].box[min];
+        this.change(axis === 'x' ? 'Distribute horizontally' : 'Distribute vertically', () => {
+            for(const { object, box } of boxes) {
+                object[axis] = round(object[axis] + pos - box[min]);
+                pos += box[max] - box[min] + gap;
+            }
+        });
+    },
+
     setSetting(key, value, label) {
         this.change(label || 'Scene setting', (doc) => {
             doc.settings[key] = value;

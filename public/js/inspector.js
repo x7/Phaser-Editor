@@ -14,6 +14,8 @@ const BODY_NOTES = {
 const ALIGNS = [['left', '⇤', 'Align left'], ['center', '↔', 'Align centres horizontally'], ['right', '⇥', 'Align right'],
     ['top', '⤒', 'Align top'], ['middle', '↕', 'Align centres vertically'], ['bottom', '⤓', 'Align bottom']];
 
+const DISTRIBUTES = [['x', '⋯', 'Distribute horizontally, equal gaps (3 or more objects)'], ['y', '⋮', 'Distribute vertically, equal gaps (3 or more objects)']];
+
 const SCOPES = { local: 'Local', class: 'Class', public: 'Public' };
 
 function miniButton(label, run, extra = {}) {
@@ -310,9 +312,17 @@ export const inspector = {
             h('div', { class: 'row-buttons' }, miniButton('View generated code', () => editor.viewCode())))));
     },
 
-    alignSection(title) {
-        return this.section(title, h('div', { class: 'align-grid' }, ALIGNS.map(([mode, glyph, tip]) =>
-            h('button', { title: tip, onclick: () => editor.align(mode) }, glyph))));
+    alignSection(title, count = 1) {
+        const grid = h('div', { class: 'align-grid' }, ALIGNS.map(([mode, glyph, tip]) =>
+            h('button', { title: tip, onclick: () => editor.align(mode) }, glyph)));
+        if(count < 3) {
+            return this.section(title, grid);
+        }
+
+        const spread = h('div', { class: 'align-grid distribute' }, DISTRIBUTES.map(([axis, glyph, tip]) =>
+            h('button', { title: tip, onclick: () => editor.distribute(axis) }, glyph)));
+
+        return this.section(title, [grid, spread]);
     },
 
     sceneListsSection(doc) {
@@ -356,7 +366,7 @@ export const inspector = {
 
     renderMany(panel, objects) {
         panel.append(this.card('scene', String(objects.length), `${objects.length} objects`, objects.map((object) => object.name).join(', ')));
-        panel.append(this.alignSection('Align'));
+        panel.append(this.alignSection('Align', editor.selectedIds().length));
         const lists = this.objectListsSection(objects);
         if(lists) {
             panel.append(lists);

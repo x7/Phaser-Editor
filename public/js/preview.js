@@ -21,9 +21,9 @@ function sourceKey(object) {
 
 function cropFrame(page, frame) {
     const canvas = document.createElement('canvas');
-    canvas.width = frame.w;
-    canvas.height = frame.h;
-    canvas.getContext('2d').drawImage(page, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
+    canvas.width = frame.sw ?? frame.w;
+    canvas.height = frame.sh ?? frame.h;
+    canvas.getContext('2d').drawImage(page, frame.x, frame.y, frame.w, frame.h, frame.ox || 0, frame.oy || 0, frame.w, frame.h);
 
     return canvas;
 }

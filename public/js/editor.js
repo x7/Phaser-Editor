@@ -25,6 +25,14 @@ function newSceneState(doc) {
     return { doc, undo: [], redo: [], version: 0, savedVersion: 0, selection: null, camera: null };
 }
 
+function textureKey(object) {
+    if(object.type !== 'image' || !object.asset) {
+        return null;
+    }
+
+    return object.asset + '#' + (object.frame || '');
+}
+
 function sceneUrl(name) {
     return projectUrl() + '/scenes/' + encodeURIComponent(name);
 }
@@ -870,8 +878,22 @@ Object.assign(editor, {
         this.selectObjects(ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
     },
 
+    selectWhere(test) {
+        this.selectObjects(this.doc.objects.filter((object) => !object.locked && test(object)).map((object) => object.id));
+    },
+
     selectAll() {
-        this.selectObjects(this.doc.objects.filter((object) => !object.locked).map((object) => object.id));
+        this.selectWhere(() => true);
+    },
+
+    selectSameTexture() {
+        const keys = new Set(this.selectedObjects().map(textureKey).filter(Boolean));
+        if(!keys.size) {
+            return;
+        }
+
+        this.selectWhere((object) => keys.has(textureKey(object)));
+        this.setStatus('Selected ' + plural(this.selectedIds().length, 'object') + ' with the same texture');
     },
 
     cleanSelection() {
@@ -1032,6 +1054,7 @@ Object.assign(editor, {
             { label: 'Cut', shortcut: 'Ctrl+X', run: () => this.cutSelection() },
             { label: 'Copy', shortcut: 'Ctrl+C', run: () => this.copySelection() },
             { label: 'Duplicate', shortcut: 'Ctrl+D', run: () => this.duplicateSelection() },
+            { label: 'Select same texture', disabled: !objects.some(textureKey), run: () => this.selectSameTexture() },
             '-',
             { label: 'Bring to front', shortcut: 'Shift+]', run: () => this.reorderSelection('front') },
             { label: 'Bring forward', shortcut: ']', run: () => this.reorderSelection('forward') },
@@ -1277,6 +1300,7 @@ function menuCommands() {
             { label: 'Delete', shortcut: 'Del', disabled: !editor.selection, run: () => editor.deleteSelection() },
             '-',
             { label: 'Select all', shortcut: 'Ctrl+A', run: () => editor.selectAll() },
+            { label: 'Select same texture', disabled: !editor.selectedObjects().some(textureKey), run: () => editor.selectSameTexture() },
             { label: 'Select none', shortcut: 'Esc', disabled: !editor.selection, run: () => editor.select(null) },
             '-',
             { label: 'Bring to front', shortcut: 'Shift+]', disabled: !selected, run: () => editor.reorderSelection('front') },

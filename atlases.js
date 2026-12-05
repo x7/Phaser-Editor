@@ -1,12 +1,21 @@
 const fs = require('fs');
 const path = require('path');
 
-function frameList(frames) {
-    if (Array.isArray(frames)) {
-        return frames.map((entry) => ({ name: String(entry.filename), ...entry.frame }));
+function frameEntry(name, entry) {
+    const trim = entry.trimmed && entry.spriteSourceSize && entry.sourceSize;
+    if(!trim) {
+        return { name, ...entry.frame };
     }
 
-    return Object.entries(frames || {}).map(([name, entry]) => ({ name, ...entry.frame }));
+    return { name, ...entry.frame, ox: entry.spriteSourceSize.x, oy: entry.spriteSourceSize.y, sw: entry.sourceSize.w, sh: entry.sourceSize.h };
+}
+
+function frameList(frames) {
+    if (Array.isArray(frames)) {
+        return frames.map((entry) => frameEntry(String(entry.filename), entry));
+    }
+
+    return Object.entries(frames || {}).map(([name, entry]) => frameEntry(name, entry));
 }
 
 function pagesOf(data) {
@@ -32,7 +41,7 @@ function readAtlas(directory, file) {
         return null;
     }
     const pages = found.pages.map((page) => ({ ...page, url: 'assets/' + path.basename(page.image) }));
-    const frames = pages.flatMap((page) => page.frames.map((frame) => ({ name: frame.name, image: page.url, x: frame.x, y: frame.y, w: frame.w, h: frame.h })));
+    const frames = pages.flatMap((page) => page.frames.map((frame) => ({ ...frame, image: page.url })));
 
     return {
         name: file,

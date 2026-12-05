@@ -1,13 +1,14 @@
 'use strict';
 
 const path = require('path');
-const { emptyScene, DEFAULT_BACKGROUND } = require('./public/js/shared.js');
+const { emptyScene, DEFAULT_BACKGROUND, PADDING_KEYS } = require('./public/js/shared.js');
 
 const SCOPES = { CLASS: 'class', PUBLIC: 'public' };
 const IMAGE_TYPES = new Set(['Image', 'Sprite', 'ArcadeImage', 'ArcadeSprite', 'TileSprite', 'NineSlice', 'ThreeSlice']);
 const ARCADE_TYPES = new Set(['ArcadeImage', 'ArcadeSprite']);
 const TEXT_TYPES = new Set(['Text', 'BitmapText']);
 const GROUP_TYPES = new Set(['Container', 'Layer']);
+const BITMAP_ALIGN = ['left', 'center', 'right'];
 
 // Phaser Editor files start with {"id": ..., "sceneType": ...}, ours with {"version": ...}
 function isPhaserEditorScene(head) {
@@ -85,7 +86,7 @@ function imageObject(object, offset, assets) {
     }
 
     if(ARCADE_TYPES.has(object.type)) {
-        ret.body = 'dynamic';
+        Object.assign(ret, bodyProps(object));
     }
 
     if(object.type === 'TileSprite') {
@@ -97,6 +98,30 @@ function imageObject(object, offset, assets) {
     }
 
     return ret;
+}
+
+function bodyValue(object, key) {
+    const value = object['body.' + key] ?? key.split('.').reduce((item, part) => item?.[part], object.body);
+
+    return typeof value === 'number' ? value : 0;
+}
+
+function bodyProps(object) {
+    return {
+        body: 'dynamic',
+        bodyWidth: bodyValue(object, 'width'),
+        bodyHeight: bodyValue(object, 'height'),
+        bodyOffsetX: bodyValue(object, 'offset.x'),
+        bodyOffsetY: bodyValue(object, 'offset.y'),
+    };
+}
+
+function textAlign(align) {
+    if(typeof align === 'number') {
+        return BITMAP_ALIGN[align] || 'left';
+    }
+
+    return align || 'left';
 }
 
 function sliceProps(object) {
@@ -147,8 +172,9 @@ function shapeObject(object, offset) {
         ...ret,
         type: object.type === 'Ellipse' ? 'ellipse' : 'rectangle',
         fill: object.fillColor || '#ffffff',
-        fillAlpha: object.isFilled === false ? 0 : object.fillAlpha ?? 1,
+        fillAlpha: object.isFilled ? object.fillAlpha ?? 1 : 0,
         stroke: object.strokeColor || '#ffffff',
+        strokeAlpha: object.strokeAlpha ?? 1,
         strokeWidth: object.isStroked ? object.lineWidth ?? 1 : 0,
     };
 }
@@ -177,16 +203,19 @@ function textObject(object, offset) {
         text: object.text || '',
         font: (bitmap ? object.font : object.fontFamily) || 'Arial',
         fontSize: parseFloat(object.fontSize) || (bitmap ? 32 : 16),
-        color: object.color || '#ffffff',
+        color: (bitmap ? object.tintTopLeft : object.color) || '#ffffff',
         stroke: object.stroke || '#000000',
         strokeThickness: object.strokeThickness || 0,
         ...shadowProps(object),
-        align: object.align || 'left',
+        align: textAlign(object.align),
         lineSpacing: object.lineSpacing || 0,
         letterSpacing: object.letterSpacing || 0,
         wrapWidth: object.wordWrapWidth || 0,
         fixedWidth: object.fixedWidth || 0,
         fixedHeight: object.fixedHeight || 0,
+        maxLines: object.maxLines || 0,
+        resolution: object.resolution || 0,
+        ...Object.fromEntries(PADDING_KEYS.map((key) => [key, object[key] || 0])),
         ...(object.fontStyle ? { fontStyle: object.fontStyle } : {}),
         originX: object.originX ?? 0,
         originY: object.originY ?? 0,

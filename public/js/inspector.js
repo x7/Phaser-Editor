@@ -2,7 +2,7 @@ import { $, h, plural } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
-import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted, SCENE_ACTIONS } from './shared.js';
+import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted, SCENE_ACTIONS, PADDING_KEYS } from './shared.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
 const BODY_TYPES = ['image', 'rectangle', 'ellipse', 'zone', 'text'];
@@ -582,6 +582,9 @@ export const inspector = {
             this.prop('Align', this.segmented({ left: 'Left', center: 'Center', right: 'Right' }, object.align || 'left', set('align', 'Align text'))),
             this.prop('Wrap', this.number({ axis: 'W', min: 0, title: 'wrap width (0 = off)', ...wrap, set: (value) => wrap.set(value || 0) })),
             this.numberPair('Fixed size', ['fixedWidth', 'fixedHeight'], (key) => field(key, 'Fixed size', 0), { axes: ['W', 'H'], min: 0 }),
+            this.numberPair('Padding', PADDING_KEYS, (key) => field(key, 'Padding', 0), { axes: ['L', 'T', 'R', 'B'] }),
+            this.prop('Max lines', this.number({ axis: '≡', min: 0, title: 'max lines (0 = no limit)', ...field('maxLines', 'Max lines', 0) })),
+            this.prop('Resolution', this.number({ axis: '×', min: 0, title: 'resolution (0 = game default)', ...field('resolution', 'Resolution', 0) })),
             this.prop('Line spacing', this.number({ axis: 'px', title: 'extra space between lines', ...field('lineSpacing', 'Line spacing', 0) })),
             this.prop('Letter spacing', this.number({ axis: 'px', title: 'extra space between letters', ...field('letterSpacing', 'Letter spacing', 0) })),
             ...this.shadowRows(object, { set, field }),
@@ -593,11 +596,12 @@ export const inspector = {
             this.prop('Fill', this.color(object.fill, set('fill', 'Fill')),
                 this.number({ axis: 'α', step: 0.01, min: 0, max: 1, title: 'fill alpha', ...field('fillAlpha', 'Fill alpha', 1) })),
             this.prop('Stroke', this.color(object.stroke, set('stroke', 'Stroke')),
-                this.number({ axis: 'px', min: 0, title: 'stroke width', ...field('strokeWidth', 'Stroke width', 0) })),
+                this.number({ axis: 'px', min: 0, title: 'stroke width', ...field('strokeWidth', 'Stroke width', 0) }),
+                this.number({ axis: 'α', step: 0.01, min: 0, max: 1, title: 'stroke alpha', ...field('strokeAlpha', 'Stroke alpha', 1) })),
         ]);
     },
 
-    physicsSection(object, { set, get }) {
+    physicsSection(object, { set, get, field }) {
         if ((editor.project.settings || {}).physics !== 'arcade') {
             return this.section('Physics', h('div', { class: 'hint' },
                 h('div', {}, 'Arcade physics is off for this project.'),
@@ -606,6 +610,11 @@ export const inspector = {
         const body = object.body || 'none';
         const setOrClear = (key, label) => (value) => set(key, label)(value && value !== 'none' ? value : undefined);
         const rows = [this.prop('Body', this.segmented({ none: 'None', dynamic: 'Dynamic', static: 'Static' }, body, setOrClear('body', 'Physics body')))];
+        if(body !== 'none') {
+            rows.push(this.numberPair('Body size', ['bodyWidth', 'bodyHeight'], (key) => field(key, 'Body size', 0), { axes: ['W', 'H'], min: 0 }));
+            rows.push(this.numberPair('Body offset', ['bodyOffsetX', 'bodyOffsetY'], (key) => field(key, 'Body offset', 0)));
+        }
+
         if (body === 'dynamic') {
             rows.push(this.prop('Bounce', this.number({ axis: '↥', get: get('bounce', 0), set: set('bounce', 'Bounce'), step: 0.05, places: 2, min: 0, max: 1, title: 'bounce (0 to 1)' })));
             rows.push(this.prop('Options', h('div', { class: 'checks', style: 'flex-direction: column; gap: 4px' },

@@ -1,4 +1,4 @@
-const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, fullHex, isTinted, sceneKey, SCENE_ACTIONS } = require('./public/js/shared.js');
+const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, textPadding, PADDING_KEYS, fullHex, isTinted, sceneKey, SCENE_ACTIONS } = require('./public/js/shared.js');
 
 const USER_BLOCKS = {
     head: [null, '/* START OF COMPILED CODE */'],
@@ -84,6 +84,8 @@ function extractUserBlocks(source) {
     return blocks;
 }
 
+const TEXT_STYLE_NUMBERS = ['fixedWidth', 'fixedHeight', 'maxLines', 'resolution'];
+
 const TEXT_SPACING = [
     ['lineSpacing', 'setLineSpacing'],
     ['letterSpacing', 'setLetterSpacing'],
@@ -148,8 +150,13 @@ function textStyle(object) {
         style.push(`wordWrap: { width: ${num(object.wrapWidth)} }`);
     }
 
-    for(const key of ['fixedWidth', 'fixedHeight'].filter((item) => object[item])) {
+    for(const key of TEXT_STYLE_NUMBERS.filter((item) => object[item])) {
         style.push(`${key}: ${num(object[key])}`);
+    }
+
+    if(PADDING_KEYS.some((key) => object[key])) {
+        const parts = Object.entries(textPadding(object)).map(([key, value]) => `${key}: ${num(value)}`);
+        style.push(`padding: { ${parts.join(', ')} }`);
     }
 
     const shadow = textShadow(object);
@@ -212,7 +219,7 @@ function createLines(object, v) {
     if (object.type === 'rectangle' || object.type === 'ellipse') {
         const ret = [`const ${v} = this.add.${object.type}(${pos}, ${num(object.width)}, ${num(object.height)}, ${hexColor(object.fill)}, ${num(object.fillAlpha ?? 1)});`];
         if (object.strokeWidth) {
-            ret.push(`${v}.setStrokeStyle(${num(object.strokeWidth)}, ${hexColor(object.stroke)}, 1);`);
+            ret.push(`${v}.setStrokeStyle(${num(object.strokeWidth)}, ${hexColor(object.stroke)}, ${num(object.strokeAlpha ?? 1)});`);
         }
 
         return ret;
@@ -297,9 +304,24 @@ function dataLines(object, v) {
     return [`${v}.setData({ ${pairs.join(', ')} });`];
 }
 
+function bodySizeLines(object, v) {
+    const ret = [];
+    if(object.bodyOffsetX || object.bodyOffsetY) {
+        ret.push(`${v}.body.setOffset(${num(object.bodyOffsetX || 0)}, ${num(object.bodyOffsetY || 0)});`);
+    }
+
+    if(object.bodyWidth || object.bodyHeight) {
+        const width = object.bodyWidth ? num(object.bodyWidth) : `${v}.width`;
+        const height = object.bodyHeight ? num(object.bodyHeight) : `${v}.height`;
+        ret.push(`${v}.body.setSize(${width}, ${height}, false);`);
+    }
+
+    return ret;
+}
+
 function bodyLines(object, v) {
     const isStatic = object.body === 'static';
-    const ret = [`this.physics.add.existing(${v}, ${isStatic});`];
+    const ret = [`this.physics.add.existing(${v}, ${isStatic});`, ...bodySizeLines(object, v)];
     if (isStatic) {
         return ret;
     }

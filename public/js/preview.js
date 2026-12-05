@@ -1,5 +1,5 @@
 import { rgba } from './ui.js';
-import { DEFAULT_BACKGROUND, isThreeSlice, textShadow } from './shared.js';
+import { DEFAULT_BACKGROUND, isThreeSlice, textShadow, textPadding } from './shared.js';
 
 const images = new Map();
 
@@ -66,7 +66,7 @@ function drawShape(ctx, object) {
     ctx.fill();
     if (object.strokeWidth) {
         ctx.lineWidth = object.strokeWidth;
-        ctx.strokeStyle = object.stroke || '#ffffff';
+        ctx.strokeStyle = rgba(object.stroke || '#ffffff', object.strokeAlpha ?? 1);
         ctx.stroke();
     }
 }
@@ -87,7 +87,7 @@ function setShadow(ctx, shadow, part) {
 function drawText(ctx, object) {
     ctx.scale(object.scaleX ?? 1, object.scaleY ?? 1);
     const size = object.fontSize || 20;
-    const lines = String(object.text || '').split('\n');
+    const lines = String(object.text || '').split('\n').slice(0, object.maxLines || undefined);
     ctx.font = fontFor(object, size);
     ctx.letterSpacing = (object.letterSpacing || 0) + 'px';
     ctx.textBaseline = 'middle';
@@ -95,20 +95,25 @@ function drawText(ctx, object) {
 
     const lineHeight = size * 1.18 + (object.lineSpacing || 0);
     const widths = lines.map((line) => ctx.measureText(line).width);
-    const blockWidth = object.fixedWidth || Math.max(...widths);
-    const blockHeight = object.fixedHeight || lineHeight * lines.length;
-    const left = -blockWidth * (object.originX ?? 0.5);
-    const top = -blockHeight * (object.originY ?? 0.5);
+    const pad = textPadding(object);
+    const blockWidth = object.fixedWidth || Math.max(...widths) + pad.left + pad.right;
+    const blockHeight = object.fixedHeight || lineHeight * lines.length + pad.top + pad.bottom;
+    const boxLeft = -blockWidth * (object.originX ?? 0.5);
+    const boxTop = -blockHeight * (object.originY ?? 0.5);
     if(object.fixedWidth || object.fixedHeight) {
         ctx.beginPath();
-        ctx.rect(left, top, blockWidth, blockHeight);
+        ctx.rect(boxLeft, boxTop, blockWidth, blockHeight);
         ctx.clip();
     }
+
+    const left = boxLeft + pad.left;
+    const top = boxTop + pad.top;
+    const innerWidth = blockWidth - pad.left - pad.right;
 
     const align = object.align || 'left';
     const shadow = textShadow(object);
     lines.forEach((line, idx) => {
-        const slack = blockWidth - widths[idx];
+        const slack = innerWidth - widths[idx];
         const x = left + (align === 'center' ? slack / 2 : align === 'right' ? slack : 0);
         const y = top + lineHeight * (idx + 0.5);
         if (object.strokeThickness) {

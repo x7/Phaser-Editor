@@ -56,6 +56,10 @@ export function slugify(name) {
 
 export function fullHex(value) {
     const text = String(value).trim().replace(/^#?/, '#').toLowerCase();
+    if(/^#[0-9a-f]{8}$/.test(text)) {
+        return text.slice(0, 7);
+    }
+
     if(!/^#[0-9a-f]{3}$/.test(text)) {
         return text;
     }
@@ -89,6 +93,14 @@ export function imageKind(object) {
     }
 
     return null;
+}
+
+export const PADDING_KEYS = ['paddingLeft', 'paddingTop', 'paddingRight', 'paddingBottom'];
+
+export function textPadding(object) {
+    const [left, top, right, bottom] = PADDING_KEYS.map((key) => object[key] || 0);
+
+    return { left, top, right, bottom };
 }
 
 export function textShadow(object) {

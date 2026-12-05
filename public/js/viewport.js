@@ -1,6 +1,6 @@
 import { prefs, onPrefs } from './prefs.js';
 import { hexNumber } from './ui.js';
-import { SLICE_KEYS, hasOwnSize, imageKind, isThreeSlice, textShadow, isTinted } from './shared.js';
+import { SLICE_KEYS, hasOwnSize, imageKind, isThreeSlice, textShadow, textPadding, isTinted } from './shared.js';
 import { projectFileUrl } from './state.js';
 import { DEFAULT_BACKGROUND } from './shared.js';
 
@@ -522,12 +522,13 @@ export class Viewport {
             view.setStyle({
                 fontFamily: object.font || 'Arial', fontSize: (object.fontSize || 20) + 'px', fontStyle: object.fontStyle || '', color: object.color || '#ffffff',
                 stroke: object.stroke || '#000000', strokeThickness: object.strokeThickness || 0, align: object.align || 'left',
-                shadow: textShadow(object) || NO_SHADOW,
+                shadow: textShadow(object) || NO_SHADOW, maxLines: object.maxLines || 0, resolution: object.resolution || 0,
             });
             view.setWordWrapWidth(object.wrapWidth || null);
             view.setLineSpacing(object.lineSpacing || 0);
             view.setLetterSpacing(object.letterSpacing || 0);
             view.setFixedSize(object.fixedWidth || 0, object.fixedHeight || 0);
+            view.setPadding(textPadding(object));
         }
         if (view.setOrigin && !view.pending) {
             view.setOrigin(object.originX ?? 0.5, object.originY ?? 0.5);
@@ -577,7 +578,7 @@ export class Viewport {
         view.setFillStyle(hexNumber(object.fill), object.fillAlpha ?? 1);
         view.isStroked = false;
         if (object.strokeWidth) {
-            view.setStrokeStyle(object.strokeWidth, hexNumber(object.stroke, 0), 1);
+            view.setStrokeStyle(object.strokeWidth, hexNumber(object.stroke, 0), object.strokeAlpha ?? 1);
         }
         view.setAlpha(object.alpha ?? 1);
     }

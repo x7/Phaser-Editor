@@ -148,6 +148,10 @@ function textStyle(object) {
         style.push(`wordWrap: { width: ${num(object.wrapWidth)} }`);
     }
 
+    for(const key of ['fixedWidth', 'fixedHeight'].filter((item) => object[item])) {
+        style.push(`${key}: ${num(object[key])}`);
+    }
+
     const shadow = textShadow(object);
     if(shadow) {
         const parts = Object.entries(shadow).map(([key, value]) => `${key}: ${typeof value === 'number' ? num(value) : js(value)}`);

@@ -185,6 +185,8 @@ function textObject(object, offset) {
         lineSpacing: object.lineSpacing || 0,
         letterSpacing: object.letterSpacing || 0,
         wrapWidth: object.wordWrapWidth || 0,
+        fixedWidth: object.fixedWidth || 0,
+        fixedHeight: object.fixedHeight || 0,
         ...(object.fontStyle ? { fontStyle: object.fontStyle } : {}),
         originX: object.originX ?? 0,
         originY: object.originY ?? 0,

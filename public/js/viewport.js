@@ -527,6 +527,7 @@ export class Viewport {
             view.setWordWrapWidth(object.wrapWidth || null);
             view.setLineSpacing(object.lineSpacing || 0);
             view.setLetterSpacing(object.letterSpacing || 0);
+            view.setFixedSize(object.fixedWidth || 0, object.fixedHeight || 0);
         }
         if (view.setOrigin && !view.pending) {
             view.setOrigin(object.originX ?? 0.5, object.originY ?? 0.5);

@@ -95,9 +95,16 @@ function drawText(ctx, object) {
 
     const lineHeight = size * 1.18 + (object.lineSpacing || 0);
     const widths = lines.map((line) => ctx.measureText(line).width);
-    const blockWidth = Math.max(...widths);
+    const blockWidth = object.fixedWidth || Math.max(...widths);
+    const blockHeight = object.fixedHeight || lineHeight * lines.length;
     const left = -blockWidth * (object.originX ?? 0.5);
-    const top = -lineHeight * lines.length * (object.originY ?? 0.5);
+    const top = -blockHeight * (object.originY ?? 0.5);
+    if(object.fixedWidth || object.fixedHeight) {
+        ctx.beginPath();
+        ctx.rect(left, top, blockWidth, blockHeight);
+        ctx.clip();
+    }
+
     const align = object.align || 'left';
     const shadow = textShadow(object);
     lines.forEach((line, idx) => {

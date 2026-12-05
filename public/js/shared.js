@@ -20,6 +20,8 @@ export function className(name) {
     return /^\d/.test(ret) ? 'Scene' + ret : ret;
 }
 
+export const SCENE_ACTIONS = { scene: 'start', launch: 'launch' };
+
 export function sceneKey(scene) {
     return scene.key || className(scene.name);
 }

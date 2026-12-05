@@ -1,4 +1,4 @@
-const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, fullHex, isTinted, sceneKey } = require('./public/js/shared.js');
+const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, fullHex, isTinted, sceneKey, SCENE_ACTIONS } = require('./public/js/shared.js');
 
 const USER_BLOCKS = {
     head: [null, '/* START OF COMPILED CODE */'],
@@ -454,13 +454,25 @@ ${fieldLines}
     return reindent(code, settings).replace(/\u0000(\d+)\u0000/g, (match, idx) => kept[Number(idx)]);
 }
 
+function sceneAction(rule, sceneNames) {
+    if(!sceneNames.has(rule.value)) {
+        return null;
+    }
+
+    return `this.scene.${SCENE_ACTIONS[rule.action]}(${js(sceneNames.get(rule.value))})`;
+}
+
 function compileAction(rule, target, sceneNames) {
     const value = rule.value;
+    if(SCENE_ACTIONS[rule.action]) {
+        return sceneAction(rule, sceneNames);
+    }
+
     switch (rule.action) {
         case 'show': return `{ ${target}.visible = true; }`;
         case 'hide': return `{ ${target}.visible = false; }`;
         case 'toggle': return `{ ${target}.visible = !${target}.visible; }`;
-        case 'scene': return sceneNames.has(value) ? `this.scene.start(${js(sceneNames.get(value))})` : null;
+        case 'close': return 'this.scene.stop()';
         case 'url': return value ? `window.open(${js(value)}, "_blank")` : null;
         case 'log': return `console.log(${js(value ?? '')})`;
         default: return null;

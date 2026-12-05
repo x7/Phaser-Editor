@@ -68,7 +68,7 @@ With two or more objects selected, the **Align** buttons line them up with each 
 
 The **Data** section stores your own values on an object, like `hp` = `3` or `door` = `kitchen`. They're set with `setData` in the generated code, so your game reads them back with `getData('hp')`. Numbers and `true`/`false` stay numbers and booleans, anything else is a string.
 
-Interactions let objects react to the mouse without writing code. Pick a trigger (mouse enters, leaves, presses or clicks), then an action (show, hide, toggle, go to another scene, open a link or log a message).
+Interactions let objects react to the mouse without writing code. Pick a trigger (mouse enters, leaves, presses or clicks), then an action (show, hide, toggle, go to another scene, open a scene on top of this one, close this scene, open a link or log a message). Open on top and close are handy for catalogs and popups: the room keeps running underneath, and a close button in the popup scene stops just that scene.
 
 ## Images and atlases
 

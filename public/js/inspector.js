@@ -2,7 +2,7 @@ import { $, h, plural } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
-import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted } from './shared.js';
+import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted, SCENE_ACTIONS } from './shared.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
 const BODY_TYPES = ['image', 'rectangle', 'ellipse', 'zone', 'text'];
@@ -727,7 +727,7 @@ export const inspector = {
         if (!action.value) {
             delete item.value;
         }
-        if (value === 'scene' && !item.value) {
+        if (SCENE_ACTIONS[value] && !item.value) {
             item.value = (editor.project.scenes.find((scene) => scene.name !== editor.active) || editor.project.scenes[0]).name;
         }
     },
@@ -744,7 +744,7 @@ export const inspector = {
     },
 
     valueProp(rule, action, update) {
-        if (rule.action !== 'scene') {
+        if (!SCENE_ACTIONS[rule.action]) {
             const setValue = (value) => update('Change value', (item) => {
                 item.value = value;
             });

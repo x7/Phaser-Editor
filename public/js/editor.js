@@ -5,7 +5,7 @@ import { renderOutline } from './outline.js';
 import { inspector } from './inspector.js';
 import { prefs, onPrefs, prefsSections, resetPrefs, setPref, formControls, THEMES } from './prefs.js';
 import { SHORTCUTS, shortcutTable } from './shortcuts.js';
-import { SCENE_SIZES, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, className, emptyScene, keyOwner } from './shared.js';
+import { SCENE_SIZES, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, className, emptyScene, keyOwner, SCENE_ACTIONS } from './shared.js';
 import { frameCanvas, resetFrames } from './frames.js';
 import { docs, highlight, openDoc, showScene, closeDoc, refreshDocs, flushWrites, DOC_ICONS } from './docs.js';
 
@@ -146,7 +146,14 @@ Object.assign(editor, {
         const names = disk.scenes.map((scene) => scene.name);
         const added = names.filter((name) => !this.scenes.has(name));
         const removed = [...this.scenes.keys()].filter((name) => !names.includes(name));
-        const reloaded = disk.scenes.filter((scene) => this.metaChangedOnDisk(scene)).map((scene) => scene.name);
+        this.project.originals = disk.originals;
+        const fresh = disk.imported.filter((name) => this.scenes.has(name) && !this.isDirty(name));
+        const reloaded = [...new Set([...fresh, ...disk.scenes.filter((scene) => this.metaChangedOnDisk(scene)).map((scene) => scene.name)])];
+        const blocked = disk.imported.filter((name) => this.scenes.has(name) && this.isDirty(name));
+        if(blocked.length) {
+            this.setStatus(`${blocked.join(', ')} has unsaved changes, use Reimport from Phaser Editor to load the new file`, 'error');
+        }
+
         if(!added.length && !removed.length && !reloaded.length && disk.startScene === this.project.startScene) {
             return;
         }
@@ -375,7 +382,7 @@ Object.assign(editor, {
 
     async retargetSceneRules(from, to) {
         for (const [sceneName, other] of this.scenes) {
-            const rules = other.doc.interactions.filter((rule) => rule.action === 'scene' && rule.value === from);
+            const rules = other.doc.interactions.filter((rule) => SCENE_ACTIONS[rule.action] && rule.value === from);
             if (!rules.length) {
                 continue;
             }

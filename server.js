@@ -237,10 +237,11 @@ function metaOnDisk(directory, name) {
 }
 
 // picks up .scene files that were added, deleted or imported by hand
-function syncScenes(directory, project) {
+function syncScenes(directory, project, found = []) {
     const folder = path.join(directory, 'scenes');
     upgradeOldScenes(folder);
     const imported = importPhaserScenes(directory);
+    found.push(...imported);
     const names = listFiles(folder, /\.scene$/).map((file) => file.slice(0, -'.scene'.length)).filter((name) => SCENE_NAME.test(name));
     const known = new Set(project.scenes.map((scene) => scene.name));
     const kept = project.scenes.filter((scene) => names.includes(scene.name)).map((scene) => (imported.includes(scene.name) ? metaOnDisk(directory, scene.name) : scene));
@@ -273,8 +274,8 @@ function readSceneDoc(directory, name) {
     }
 }
 
-function readProject(directory) {
-    return syncScenes(directory, readJson(path.join(directory, 'project.json')));
+function readProject(directory, found) {
+    return syncScenes(directory, readJson(path.join(directory, 'project.json')), found);
 }
 
 function thumbUrl(slug, directory, name) {
@@ -665,11 +666,14 @@ function fileStamps(folder) {
 }
 
 function watchProject({ ctx }) {
-    const project = readProject(ctx.directory);
+    const imported = [];
+    const project = readProject(ctx.directory, imported);
 
     return {
         scenes: project.scenes,
         startScene: project.startScene,
+        imported,
+        originals: originalScenes(ctx.directory),
         assets: fileStamps(path.join(ctx.directory, 'assets')),
         code: codeFiles(ctx.directory),
     };

@@ -23,6 +23,8 @@ export const ACTIONS = {
     hide: { label: 'Hide', target: 'any' },
     toggle: { label: 'Toggle visible', target: 'any' },
     scene: { label: 'Go to scene', value: 'Scene' },
+    launch: { label: 'Open scene on top', value: 'Scene' },
+    close: { label: 'Close this scene' },
     url: { label: 'Open link', value: 'https://…' },
     log: { label: 'Log message', value: 'Message' },
 };

@@ -190,6 +190,7 @@ function createLines(object, v) {
         return [
             `const ${v} = this.add.text(${pos}, ${js(object.text || '')}, { ${textStyle(object)} });`,
             `${v}.setOrigin(${num(object.originX ?? 0.5)}, ${num(object.originY ?? 0.5)});`,
+            ...(object.lineSpacing ? [`${v}.setLineSpacing(${num(object.lineSpacing)});`] : []),
         ];
     }
     if (object.type === 'zone') {

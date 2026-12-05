@@ -559,6 +559,7 @@ export const inspector = {
             this.prop('Outline', this.number({ axis: 'px', min: 0, title: 'outline', ...field('strokeThickness', 'Outline', 0) }), this.color(object.stroke || '#000000', set('stroke', 'Outline color'))),
             this.prop('Align', this.segmented({ left: 'Left', center: 'Center', right: 'Right' }, object.align || 'left', set('align', 'Align text'))),
             this.prop('Wrap', this.number({ axis: 'W', min: 0, title: 'wrap width (0 = off)', ...wrap, set: (value) => wrap.set(value || 0) })),
+            this.prop('Line spacing', this.number({ axis: 'px', title: 'extra space between lines', ...field('lineSpacing', 'Line spacing', 0) })),
             ...this.shadowRows(object, { set, field }),
         ]);
     },

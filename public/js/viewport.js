@@ -525,6 +525,7 @@ export class Viewport {
                 shadow: textShadow(object) || NO_SHADOW,
             });
             view.setWordWrapWidth(object.wrapWidth || null);
+            view.setLineSpacing(object.lineSpacing || 0);
         }
         if (view.setOrigin && !view.pending) {
             view.setOrigin(object.originX ?? 0.5, object.originY ?? 0.5);

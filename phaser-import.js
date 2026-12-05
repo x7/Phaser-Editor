@@ -49,11 +49,11 @@ function textureAsset(texture, assets) {
 function common(object, offset) {
     return {
         name: object.label || object.type,
-        x: (object.x ?? 0) + offset.x,
-        y: (object.y ?? 0) + offset.y,
+        x: offset.x + (object.x ?? 0) * offset.scaleX,
+        y: offset.y + (object.y ?? 0) * offset.scaleY,
         angle: object.angle ?? 0,
-        alpha: object.alpha ?? 1,
-        visible: object.visible ?? true,
+        alpha: (object.alpha ?? 1) * offset.alpha,
+        visible: (object.visible ?? true) && offset.visible,
         scope: SCOPES[object.scope] || 'local',
         scrollFactorX: object.scrollFactorX ?? 1,
         scrollFactorY: object.scrollFactorY ?? 1,
@@ -140,8 +140,8 @@ function shapeObject(object, offset) {
     const dx = (0.5 - (object.originX ?? 0.5)) * width;
     const dy = (0.5 - (object.originY ?? 0.5)) * height;
     const rad = ret.angle * Math.PI / 180;
-    ret.x += dx * Math.cos(rad) - dy * Math.sin(rad);
-    ret.y += dx * Math.sin(rad) + dy * Math.cos(rad);
+    ret.x += (dx * Math.cos(rad) - dy * Math.sin(rad)) * offset.scaleX;
+    ret.y += (dx * Math.sin(rad) + dy * Math.cos(rad)) * offset.scaleY;
 
     return {
         ...ret,
@@ -182,6 +182,7 @@ function textObject(object, offset) {
         strokeThickness: object.strokeThickness || 0,
         ...shadowProps(object),
         align: object.align || 'left',
+        lineSpacing: object.lineSpacing || 0,
         originX: object.originX ?? 0,
         originY: object.originY ?? 0,
         scaleX: object.scaleX ?? 1,
@@ -205,11 +206,31 @@ function convertObject(object, offset, assets) {
     return null;
 }
 
-// containers and layers are flattened, their children keep the parent's offset
+function childOffset(parent, group) {
+    return {
+        x: parent.x + (group.x ?? 0) * parent.scaleX,
+        y: parent.y + (group.y ?? 0) * parent.scaleY,
+        scaleX: parent.scaleX * (group.scaleX ?? 1),
+        scaleY: parent.scaleY * (group.scaleY ?? 1),
+        alpha: parent.alpha * (group.alpha ?? 1),
+        visible: parent.visible && (group.visible ?? true),
+    };
+}
+
+function scaleByParent(object, offset) {
+    if(object.type === 'rectangle' || object.type === 'ellipse') {
+        return { ...object, width: object.width * Math.abs(offset.scaleX), height: object.height * Math.abs(offset.scaleY) };
+    }
+
+    return { ...object, scaleX: object.scaleX * offset.scaleX, scaleY: object.scaleY * offset.scaleY };
+}
+
+const ROOT = { x: 0, y: 0, scaleX: 1, scaleY: 1, alpha: 1, visible: true };
+
 function collect(list, offset, assets, out) {
     for(const object of list || []) {
         if(GROUP_TYPES.has(object.type)) {
-            collect(object.list, { x: offset.x + (object.x ?? 0), y: offset.y + (object.y ?? 0) }, assets, out);
+            collect(object.list, childOffset(offset, object), assets, out);
             continue;
         }
 
@@ -219,13 +240,13 @@ function collect(list, offset, assets, out) {
             continue;
         }
 
-        out.objects.push(converted);
+        out.objects.push(scaleByParent(converted, offset));
     }
 }
 
 function convertPhaserScene(source, assets) {
     const out = { objects: [], skipped: {} };
-    collect(source.displayList, { x: 0, y: 0 }, assets, out);
+    collect(source.displayList, ROOT, assets, out);
     const objects = out.objects.map((object, idx) => ({ id: 'o' + (idx + 1), ...object }));
     const settings = source.settings || {};
 

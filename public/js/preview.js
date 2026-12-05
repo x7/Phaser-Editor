@@ -92,7 +92,7 @@ function drawText(ctx, object) {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
 
-    const lineHeight = size * 1.18;
+    const lineHeight = size * 1.18 + (object.lineSpacing || 0);
     const widths = lines.map((line) => ctx.measureText(line).width);
     const blockWidth = Math.max(...widths);
     const left = -blockWidth * (object.originX ?? 0.5);

@@ -781,6 +781,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 
 .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .align-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.origin-grid { display: grid; grid-template-columns: repeat(3, 22px); gap: 3px; }
+.origin-grid button { height: 16px; padding: 0; border: 0; border-radius: 3px; background: var(--field); cursor: pointer; }
+.origin-grid button:hover { background: var(--pane-3); }
+.origin-grid button.on { background: var(--accent); }
 .align-grid.distribute { grid-template-columns: repeat(2, 1fr); margin-top: 4px; }
 .align-grid button { height: 28px; border: 0; border-radius: var(--r-sm); background: var(--field); color: var(--muted); cursor: pointer; }
 .align-grid button:hover { color: var(--accent); background: var(--pane-3); }

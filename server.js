@@ -384,6 +384,7 @@ function sceneFiles(directory, name) {
         sceneFile(directory, name),
         path.join(directory, 'thumbs', name + '.png'),
         path.join(directory, 'export', 'scenes', className(name) + '.js'),
+        sceneFile(directory, name) + '.original',
     ];
 }
 
@@ -398,6 +399,7 @@ function applySceneChanges(directory, project, incoming) {
     const keep = new Set(incoming.flatMap((scene) => [scene.name, scene.previousName]));
     for (const name of [...before].filter((item) => !keep.has(item))) {
         renameIfExists(sceneFile(directory, name), sceneFile(directory, name) + '.deleted');
+        renameIfExists(sceneFile(directory, name) + '.original', sceneFile(directory, name) + '.original.deleted');
         fs.rmSync(path.join(directory, 'thumbs', name + '.png'), { force: true });
     }
     project.scenes = incoming.map((scene) => sceneMetaFrom(scene.name, sceneTemplate(scene)));
@@ -523,7 +525,11 @@ async function updateProject({ request, ctx }) {
         applySceneChanges(ctx.directory, project, body.scenes);
     }
 
-    return { slug: ctx.slug, ...saveProject(ctx.projectFile, project) };
+    return projectResponse(ctx, saveProject(ctx.projectFile, project));
+}
+
+function projectResponse(ctx, project) {
+    return { slug: ctx.slug, ...project, originals: originalScenes(ctx.directory) };
 }
 
 async function duplicateProject({ request, ctx }) {
@@ -690,7 +696,7 @@ async function reveal({ request, ctx }) {
 }
 
 const PROJECT_ROUTES = {
-    'GET ': ({ ctx }) => ({ slug: ctx.slug, ...readProject(ctx.directory), originals: originalScenes(ctx.directory) }),
+    'GET ': ({ ctx }) => projectResponse(ctx, readProject(ctx.directory)),
     'GET watch': watchProject,
     'PUT ': updateProject,
     'DELETE ': ({ ctx }) => {

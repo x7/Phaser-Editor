@@ -800,6 +800,25 @@ Object.assign(editor, {
         });
     },
 
+    setOriginKeepPlace(ox, oy) {
+        const moves = this.selectedObjects().filter((object) => object.type === 'image' || object.type === 'text')
+            .map((object) => ({ object, view: this.viewport.views.get(object.id) })).filter((item) => item.view && !item.view.pending);
+        if(!moves.length) {
+            return;
+        }
+
+        this.change('Set origin', () => {
+            for(const { object, view } of moves) {
+                const dx = (ox - (object.originX ?? 0.5)) * view.width * (object.scaleX ?? 1);
+                const dy = (oy - (object.originY ?? 0.5)) * view.height * (object.scaleY ?? 1);
+                const rad = (object.angle || 0) * Math.PI / 180;
+                object.x = round(object.x + dx * Math.cos(rad) - dy * Math.sin(rad));
+                object.y = round(object.y + dx * Math.sin(rad) + dy * Math.cos(rad));
+                Object.assign(object, { originX: ox, originY: oy });
+            }
+        });
+    },
+
     distribute(axis) {
         const boxes = this.selectedObjects().filter((object) => !object.locked)
             .map((object) => ({ object, box: this.viewport.worldBounds({ kind: 'object', id: object.id }) })).filter((item) => item.box);

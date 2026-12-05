@@ -426,6 +426,7 @@ export const inspector = {
         }
         if (scaled) {
             rows.push(this.numberPair('Origin', ['originX', 'originY'], (key) => field(key, 'Origin', 0.5), { step: 0.01, places: 3 }));
+            rows.push(this.prop('Set origin', this.originGrid(object)));
         }
 
         if(object.type !== 'point') {
@@ -433,6 +434,17 @@ export const inspector = {
         }
 
         return this.section('Transform', rows);
+    },
+
+    originGrid(object) {
+        const spots = [0, 0.5, 1].flatMap((oy) => [0, 0.5, 1].map((ox) => [ox, oy]));
+
+        return h('div', { class: 'origin-grid' }, spots.map(([ox, oy]) => {
+            const on = (object.originX ?? 0.5) === ox && (object.originY ?? 0.5) === oy;
+            const tip = `Origin ${ox}, ${oy} without moving the object`;
+
+            return h('button', { class: on ? 'on' : '', title: tip, onclick: () => editor.setOriginKeepPlace(ox, oy) });
+        }));
     },
 
     visibilitySection(object, { set, get, live }) {

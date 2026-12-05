@@ -203,6 +203,22 @@ function importPhaserScene(directory, file, assets) {
     return file.slice(0, -'.scene'.length);
 }
 
+function originalScenes(directory) {
+    return listFiles(path.join(directory, 'scenes'), /\.scene\.original$/).map((file) => file.slice(0, -'.scene.original'.length));
+}
+
+function reimportScene({ parts, ctx }) {
+    const name = checkSceneName(parts[4]);
+    const file = sceneFile(ctx.directory, name) + '.original';
+    if(!fs.existsSync(file)) {
+        throw httpError(404, 'no Phaser Editor original for ' + name);
+    }
+
+    const assets = { atlases: listAtlases(path.join(ctx.directory, 'assets')), images: looseImages(ctx.directory) };
+
+    return convertPhaserScene(JSON.parse(fs.readFileSync(file, 'utf8')), assets).doc;
+}
+
 // .scene files saved by Phaser Editor are converted to ours, the original stays next to it as .scene.original
 function importPhaserScenes(directory) {
     const folder = path.join(directory, 'scenes');
@@ -673,7 +689,7 @@ async function reveal({ request, ctx }) {
 }
 
 const PROJECT_ROUTES = {
-    'GET ': ({ ctx }) => ({ slug: ctx.slug, ...readProject(ctx.directory) }),
+    'GET ': ({ ctx }) => ({ slug: ctx.slug, ...readProject(ctx.directory), originals: originalScenes(ctx.directory) }),
     'GET watch': watchProject,
     'PUT ': updateProject,
     'DELETE ': ({ ctx }) => {
@@ -684,6 +700,7 @@ const PROJECT_ROUTES = {
     },
     'POST duplicate': duplicateProject,
     'POST scenes': addScene,
+    'POST reimport/:name': reimportScene,
     'GET scenes/:name': ({ parts, ctx }) => readJson(sceneFile(ctx.directory, checkSceneName(parts[4])), emptyScene()),
     'PUT scenes/:name': async ({ request, parts, ctx }) => {
         const name = checkSceneName(parts[4]);

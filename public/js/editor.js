@@ -236,6 +236,28 @@ Object.assign(editor, {
         await this.openScene(scene.name);
     },
 
+    hasOriginal(name) {
+        return (this.project.originals || []).includes(name);
+    },
+
+    async reimportScene(name) {
+        const question = `Reimport ${name} from its Phaser Editor original? Changes made here since the import are replaced, Undo brings them back.`;
+        if(!(await confirmDialog('Reimport scene', question, 'Reimport'))) {
+            return;
+        }
+
+        const fresh = await api.send('POST', projectUrl() + '/reimport/' + encodeURIComponent(name));
+        if(this.active !== name) {
+            await this.openScene(name);
+        }
+
+        this.change('Reimport ' + name, (doc) => {
+            Object.assign(doc, { objects: fresh.objects, interactions: fresh.interactions, lists: fresh.lists, nextId: fresh.nextId });
+        });
+        this.select(null);
+        this.setStatus(name + ' reimported from Phaser Editor', 'ok');
+    },
+
     async duplicateScene(name) {
         await this.saveAll(true);
         await this.createScene({ copyOf: name });
@@ -1096,6 +1118,7 @@ function sceneMenu(scene) {
         { label: 'Open', run: () => editor.openScene(scene.name) },
         { label: 'Rename…', run: () => editor.renameScene(scene.name) },
         { label: 'Duplicate', run: () => editor.duplicateScene(scene.name) },
+        { label: 'Reimport from Phaser Editor…', disabled: !editor.hasOriginal(scene.name), run: () => editor.reimportScene(scene.name) },
         { label: 'Start the game here', disabled: editor.project.startScene === scene.name, run: () => editor.setStartScene(scene.name) },
         '-',
         { label: 'Delete…', danger: true, disabled: editor.project.scenes.length === 1, run: () => editor.deleteScene(scene.name) },
@@ -1329,6 +1352,7 @@ function menuCommands() {
             '-',
             { label: 'Rename scene…', run: () => editor.renameScene(editor.active) },
             { label: 'Duplicate scene', run: () => editor.duplicateScene(editor.active) },
+            { label: 'Reimport from Phaser Editor…', disabled: !editor.hasOriginal(editor.active), run: () => editor.reimportScene(editor.active) },
             { label: 'Start the game here', disabled: editor.project.startScene === editor.active, run: () => editor.setStartScene(editor.active) },
             { label: 'View generated code', run: () => editor.viewCode() },
             '-',

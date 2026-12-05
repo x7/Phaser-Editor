@@ -2,16 +2,7 @@ import { $, h, plural } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
-import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow } from './shared.js';
-
-function fullHex(value) {
-    const text = String(value).trim().replace(/^#?/, '#').toLowerCase();
-    if(!/^#[0-9a-f]{3}$/.test(text)) {
-        return text;
-    }
-
-    return '#' + [...text.slice(1)].map((digit) => digit + digit).join('');
-}
+import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted } from './shared.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
 const BODY_TYPES = ['image', 'rectangle', 'ellipse', 'zone', 'text'];
@@ -427,6 +418,10 @@ export const inspector = {
             rows.push(this.numberPair('Origin', ['originX', 'originY'], (key) => field(key, 'Origin', 0.5), { step: 0.01, places: 3 }));
         }
 
+        if(object.type !== 'point') {
+            rows.push(this.numberPair('Scroll', ['scrollFactorX', 'scrollFactorY'], (key) => field(key, 'Scroll factor', 1), { step: 0.01, places: 3 }));
+        }
+
         return this.section('Transform', rows);
     },
 
@@ -499,7 +494,7 @@ export const inspector = {
             frames[object.frame] = frames[object.frame] || object.frame + ' (missing)';
             rows.push(this.prop('Frame', this.select(frames, object.frame, (value) => this.setTexture(object, object.asset, value))));
         }
-        const tinted = object.tint && object.tint !== '#ffffff';
+        const tinted = isTinted(object);
         rows.push(this.prop('Repeat', this.checkbox('Tile sprite (repeats to fill its size)', () => object.tile, (value) => this.setImageKind(object, 'tile', value))));
         if(object.tile) {
             rows.push(this.numberPair('Tile offset', ['tilePositionX', 'tilePositionY'], (key) => fields.field(key, 'Tile offset', 0)));

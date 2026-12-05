@@ -1,4 +1,4 @@
-const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow } = require('./public/js/shared.js');
+const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, fullHex, isTinted } = require('./public/js/shared.js');
 
 const USER_BLOCKS = {
     head: [null, '/* START OF COMPILED CODE */'],
@@ -60,7 +60,7 @@ function num(value) {
 }
 
 function hexColor(value) {
-    return '0x' + String(value || '#ffffff').replace('#', '').padStart(6, '0').toLowerCase();
+    return '0x' + fullHex(value || '#ffffff').slice(1).padStart(6, '0');
 }
 
 function extractUserBlocks(source) {
@@ -228,7 +228,7 @@ function tintLines(object, v) {
         ];
     }
 
-    if(object.tint && object.tint.toLowerCase() !== '#ffffff') {
+    if(isTinted(object)) {
         return [`${v}.setTint(${hexColor(object.tint)});`];
     }
 
@@ -248,6 +248,10 @@ function displayLines(object, v) {
     if (object.angle) {
         ret.push(`${v}.angle = ${num(object.angle)};`);
     }
+    if((object.scrollFactorX ?? 1) !== 1 || (object.scrollFactorY ?? 1) !== 1) {
+        ret.push(`${v}.setScrollFactor(${num(object.scrollFactorX ?? 1)}, ${num(object.scrollFactorY ?? 1)});`);
+    }
+
     if (object.type !== 'zone' && (object.alpha ?? 1) !== 1) {
         ret.push(`${v}.alpha = ${num(object.alpha)};`);
     }

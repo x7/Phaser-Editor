@@ -1,6 +1,6 @@
 import { prefs, onPrefs } from './prefs.js';
 import { hexNumber } from './ui.js';
-import { SLICE_KEYS, hasOwnSize, imageKind, isThreeSlice, textShadow } from './shared.js';
+import { SLICE_KEYS, hasOwnSize, imageKind, isThreeSlice, textShadow, isTinted } from './shared.js';
 import { projectFileUrl } from './state.js';
 import { DEFAULT_BACKGROUND } from './shared.js';
 
@@ -541,7 +541,7 @@ export class Viewport {
                 view.setFlip(Boolean(object.flipX), Boolean(object.flipY));
             }
 
-            const tinted = object.tint && object.tint.toLowerCase() !== '#ffffff';
+            const tinted = isTinted(object);
             view.setTint(tinted ? hexNumber(object.tint) : 0xffffff);
             if(object.tintFill) {
                 view.setTintFill(hexNumber(object.tint));

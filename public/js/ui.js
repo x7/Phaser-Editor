@@ -1,3 +1,5 @@
+import { fullHex } from './shared.js';
+
 export const $ = (selector, root = document) => root.querySelector(selector);
 
 const PROPS = { class: 'className', html: 'innerHTML', value: 'value' };
@@ -112,7 +114,7 @@ export function shortPath(path, max = 48) {
 }
 
 export function hexNumber(hex, fallback = 0xffffff) {
-    return hex ? parseInt(String(hex).replace('#', ''), 16) : fallback;
+    return hex ? parseInt(fullHex(hex).slice(1), 16) : fallback;
 }
 
 export function hexToRgb(hex) {

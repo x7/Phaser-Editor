@@ -44,6 +44,19 @@ export function slugify(name) {
     return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'project';
 }
 
+export function fullHex(value) {
+    const text = String(value).trim().replace(/^#?/, '#').toLowerCase();
+    if(!/^#[0-9a-f]{3}$/.test(text)) {
+        return text;
+    }
+
+    return '#' + [...text.slice(1)].map((digit) => digit + digit).join('');
+}
+
+export function isTinted(object) {
+    return Boolean(object.tint) && fullHex(object.tint) !== '#ffffff';
+}
+
 export const DEFAULT_BACKGROUND = '#1e2229';
 
 export const SLICE_KEYS = ['leftWidth', 'rightWidth', 'topHeight', 'bottomHeight'];

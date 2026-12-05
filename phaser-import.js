@@ -55,6 +55,8 @@ function common(object, offset) {
         alpha: object.alpha ?? 1,
         visible: object.visible ?? true,
         scope: SCOPES[object.scope] || 'local',
+        scrollFactorX: object.scrollFactorX ?? 1,
+        scrollFactorY: object.scrollFactorY ?? 1,
         scaleX: 1,
         scaleY: 1,
     };

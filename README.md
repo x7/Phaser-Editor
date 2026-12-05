@@ -35,7 +35,7 @@ Every project is a folder inside `projects/`, next to the editor. Each scene is 
 
 The editor keeps an eye on the project folder while it's open. Copy a `.scene` from another project into `scenes`, drop images or atlases into `assets`, or add your own `.js` files anywhere in `export` and they show up within a second or two. Delete them and they disappear. A `.scene` file remembers its size and background, so copying one between projects keeps it the way it was. Every saved `.scene` also ends with a `meta` block naming the app, its version and the repo, like the one Atlas Packer puts in its atlas files.
 
-Scenes made in the real Phaser Editor can be brought over the same way. Copy the atlases and images the scene uses into `assets` first, then drop its `.scene` file into `scenes`. The editor converts it on the spot (images, sprites, arcade sprites, tile sprites, nine slices, rectangles, ellipses, text and bitmap text, with containers flattened, keeping each scene's key and fill tints) and keeps the untouched original next to it as `.scene.original`. Objects the game keeps invisible, like the 0.001 alpha rectangles cpps uses as hit areas, are hidden in the scene view just like hidden objects, but stay in the Outline so you can still select and edit them.
+Scenes made in the real Phaser Editor can be brought over the same way. Copy the atlases and images the scene uses into `assets` first, then drop its `.scene` file into `scenes`. The editor converts it on the spot (images, sprites, arcade sprites, tile sprites, nine slices, rectangles, ellipses, text and bitmap text, with containers flattened, keeping each scene's key, fill tints and text shadows) and keeps the untouched original next to it as `.scene.original`. Objects the game keeps invisible, like the 0.001 alpha rectangles cpps uses as hit areas, are hidden in the scene view just like hidden objects, but stay in the Outline so you can still select and edit them.
 
 ## Using the editor
 
@@ -61,6 +61,8 @@ Any image can become a **tile sprite**, Phaser Editor's TileSprite: tick **Repea
 Tick **Slice** instead and the image becomes a **nine slice**, Phaser Editor's NineSlice: it stretches to any size while its corners keep their shape, the usual way to make buttons, panels and dialog boxes from one small image. **Left / right** and **Top / bottom** set how many pixels of each edge stay unstretched. With top and bottom at 0 it's a three slice that only stretches sideways.
 
 Tick **Tint fill** under Tint and the image is painted in the tint colour as a solid shape, Phaser's `setTintFill`, handy for colour swatches and flash effects.
+
+Text can have a **shadow**: tick **Fill**, **Outline** or both next to Shadow in the Text section, then set its offset, blur and colour. Phaser doesn't make the text bigger for its shadow, so a big offset gets cut off at the edges.
 
 With two or more objects selected, the **Align** buttons line them up with each other. With just one, **Align to scene** snaps it to the scene's edges or centre.
 

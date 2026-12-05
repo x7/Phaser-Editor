@@ -1,4 +1,4 @@
-const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize } = require('./public/js/shared.js');
+const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow } = require('./public/js/shared.js');
 
 const USER_BLOCKS = {
     head: [null, '/* START OF COMPILED CODE */'],
@@ -141,6 +141,12 @@ function textStyle(object) {
     }
     if (object.wrapWidth) {
         style.push(`wordWrap: { width: ${num(object.wrapWidth)} }`);
+    }
+
+    const shadow = textShadow(object);
+    if(shadow) {
+        const parts = Object.entries(shadow).map(([key, value]) => `${key}: ${typeof value === 'number' ? num(value) : js(value)}`);
+        style.push(`shadow: { ${parts.join(', ')} }`);
     }
 
     return style.join(', ');

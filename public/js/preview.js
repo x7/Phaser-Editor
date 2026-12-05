@@ -1,5 +1,5 @@
 import { rgba } from './ui.js';
-import { DEFAULT_BACKGROUND, isThreeSlice } from './shared.js';
+import { DEFAULT_BACKGROUND, isThreeSlice, textShadow } from './shared.js';
 
 const images = new Map();
 
@@ -71,6 +71,19 @@ function drawShape(ctx, object) {
     }
 }
 
+function setShadow(ctx, shadow, part) {
+    ctx.shadowColor = 'transparent';
+    if(!shadow || !shadow[part]) {
+        return;
+    }
+
+    const m = ctx.getTransform();
+    ctx.shadowColor = shadow.color;
+    ctx.shadowOffsetX = m.a * shadow.offsetX + m.c * shadow.offsetY;
+    ctx.shadowOffsetY = m.b * shadow.offsetX + m.d * shadow.offsetY;
+    ctx.shadowBlur = shadow.blur * Math.hypot(m.a, m.b);
+}
+
 function drawText(ctx, object) {
     ctx.scale(object.scaleX ?? 1, object.scaleY ?? 1);
     const size = object.fontSize || 20;
@@ -85,15 +98,18 @@ function drawText(ctx, object) {
     const left = -blockWidth * (object.originX ?? 0.5);
     const top = -lineHeight * lines.length * (object.originY ?? 0.5);
     const align = object.align || 'left';
+    const shadow = textShadow(object);
     lines.forEach((line, idx) => {
         const slack = blockWidth - widths[idx];
         const x = left + (align === 'center' ? slack / 2 : align === 'right' ? slack : 0);
         const y = top + lineHeight * (idx + 0.5);
         if (object.strokeThickness) {
+            setShadow(ctx, shadow, 'stroke');
             ctx.lineWidth = object.strokeThickness;
             ctx.strokeStyle = object.stroke || '#000000';
             ctx.strokeText(line, x, y);
         }
+        setShadow(ctx, shadow, 'fill');
         ctx.fillStyle = object.color || '#ffffff';
         ctx.fillText(line, x, y);
     });

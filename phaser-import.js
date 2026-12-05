@@ -151,6 +151,21 @@ function shapeObject(object, offset) {
     };
 }
 
+function shadowProps(object) {
+    if(!object['shadow.fill'] && !object['shadow.stroke']) {
+        return {};
+    }
+
+    return {
+        shadowX: object['shadow.offsetX'] || 0,
+        shadowY: object['shadow.offsetY'] || 0,
+        shadowColor: object['shadow.color'] || '#000000',
+        shadowBlur: object['shadow.blur'] || 0,
+        shadowStroke: Boolean(object['shadow.stroke']),
+        shadowFill: Boolean(object['shadow.fill']),
+    };
+}
+
 function textObject(object, offset) {
     const bitmap = object.type === 'BitmapText';
 
@@ -163,6 +178,7 @@ function textObject(object, offset) {
         color: object.color || '#ffffff',
         stroke: object.stroke || '#000000',
         strokeThickness: object.strokeThickness || 0,
+        ...shadowProps(object),
         align: object.align || 'left',
         originX: object.originX ?? 0,
         originY: object.originY ?? 0,

@@ -2,7 +2,16 @@ import { $, h, plural } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
-import { codeName, className, hasOwnSize, imageKind, isThreeSlice } from './shared.js';
+import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow } from './shared.js';
+
+function fullHex(value) {
+    const text = String(value).trim().replace(/^#?/, '#').toLowerCase();
+    if(!/^#[0-9a-f]{3}$/.test(text)) {
+        return text;
+    }
+
+    return '#' + [...text.slice(1)].map((digit) => digit + digit).join('');
+}
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
 const BODY_TYPES = ['image', 'rectangle', 'ellipse', 'zone', 'text'];
@@ -187,15 +196,15 @@ export const inspector = {
     },
 
     color(value, onChange) {
-        const input = h('input', { type: 'color', value: value || '#ffffff' });
-        const hex = h('input', { class: 'hex', value: (value || '#ffffff').toLowerCase(), spellcheck: 'false', maxlength: 7 });
+        const start = fullHex(value || '#ffffff');
+        const input = h('input', { type: 'color', value: start });
+        const hex = h('input', { class: 'hex', value: start, spellcheck: 'false', maxlength: 7 });
         input.addEventListener('input', () => {
             hex.value = input.value;
         });
         input.addEventListener('change', () => onChange(input.value));
         hex.addEventListener('change', () => {
-            const text = hex.value.trim().replace(/^#?/, '#').toLowerCase();
-            const full = /^#[0-9a-f]{3}$/.test(text) ? '#' + [...text.slice(1)].map((digit) => digit + digit).join('') : text;
+            const full = fullHex(hex.value);
             if (!/^#[0-9a-f]{6}$/.test(full)) {
                 hex.value = input.value;
                 return;
@@ -517,6 +526,30 @@ export const inspector = {
         ]);
     },
 
+    setShadow(object, part, value) {
+        editor.change('Text shadow', () => {
+            object[part] = value || undefined;
+            if(value && object.shadowX === undefined && object.shadowY === undefined) {
+                Object.assign(object, { shadowX: 3, shadowY: 3, shadowColor: '#000000' });
+            }
+        });
+    },
+
+    shadowRows(object, { set, field }) {
+        const rows = [this.prop('Shadow', h('div', { class: 'checks' },
+            this.checkbox('Fill', () => object.shadowFill, (value) => this.setShadow(object, 'shadowFill', value)),
+            this.checkbox('Outline', () => object.shadowStroke, (value) => this.setShadow(object, 'shadowStroke', value))))];
+        if(!textShadow(object)) {
+            return rows;
+        }
+
+        rows.push(this.numberPair('Shadow offset', ['shadowX', 'shadowY'], (key) => field(key, 'Shadow offset', 0)));
+        rows.push(this.prop('Shadow blur', this.number({ axis: 'px', min: 0, title: 'shadow blur', ...field('shadowBlur', 'Shadow blur', 0) }),
+            this.color(object.shadowColor || '#000000', set('shadowColor', 'Shadow color'))));
+
+        return rows;
+    },
+
     textSection(object, { set, get, field }) {
         const textarea = h('textarea', { rows: 2, spellcheck: 'false', style: 'width: 100%; resize: vertical; padding: 5px 6px; border: 1px solid var(--line-soft); border-radius: 4px; background: var(--field); outline: none' });
         this.bindings.push({ input: textarea, get: get('text', '') });
@@ -531,6 +564,7 @@ export const inspector = {
             this.prop('Outline', this.number({ axis: 'px', min: 0, title: 'outline', ...field('strokeThickness', 'Outline', 0) }), this.color(object.stroke || '#000000', set('stroke', 'Outline color'))),
             this.prop('Align', this.segmented({ left: 'Left', center: 'Center', right: 'Right' }, object.align || 'left', set('align', 'Align text'))),
             this.prop('Wrap', this.number({ axis: 'W', min: 0, title: 'wrap width (0 = off)', ...wrap, set: (value) => wrap.set(value || 0) })),
+            ...this.shadowRows(object, { set, field }),
         ]);
     },
 

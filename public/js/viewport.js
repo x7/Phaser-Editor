@@ -1,6 +1,6 @@
 import { prefs, onPrefs } from './prefs.js';
 import { hexNumber } from './ui.js';
-import { SLICE_KEYS, hasOwnSize, imageKind, isThreeSlice } from './shared.js';
+import { SLICE_KEYS, hasOwnSize, imageKind, isThreeSlice, textShadow } from './shared.js';
 import { projectFileUrl } from './state.js';
 import { DEFAULT_BACKGROUND } from './shared.js';
 
@@ -15,6 +15,7 @@ const ARROW_LENGTH = 70;
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 16;
 const COLOR = { select: 0xf0a63c, hover: 0xffffff, origin: 0x4bb3a8, zone: 0x5f97cf, point: 0xd4677d, x: 0xe06c5f, y: 0x7fb85a, free: 0xe8c547, marquee: 0xf0a63c };
+const NO_SHADOW = { offsetX: 0, offsetY: 0, color: '#000000', blur: 0, stroke: false, fill: false };
 
 function syncAccent(settings) {
     if (/^#[0-9a-f]{6}$/i.test(settings.accent || '')) {
@@ -521,6 +522,7 @@ export class Viewport {
             view.setStyle({
                 fontFamily: object.font || 'Arial', fontSize: (object.fontSize || 20) + 'px', fontStyle: object.fontStyle || '', color: object.color || '#ffffff',
                 stroke: object.stroke || '#000000', strokeThickness: object.strokeThickness || 0, align: object.align || 'left',
+                shadow: textShadow(object) || NO_SHADOW,
             });
             view.setWordWrapWidth(object.wrapWidth || null);
         }

@@ -68,6 +68,21 @@ export function imageKind(object) {
     return null;
 }
 
+export function textShadow(object) {
+    if(!object.shadowFill && !object.shadowStroke) {
+        return null;
+    }
+
+    return {
+        offsetX: object.shadowX || 0,
+        offsetY: object.shadowY || 0,
+        color: object.shadowColor || '#000000',
+        blur: object.shadowBlur || 0,
+        stroke: Boolean(object.shadowStroke),
+        fill: Boolean(object.shadowFill),
+    };
+}
+
 export function emptyScene() {
     return { version: 2, nextId: 1, objects: [], interactions: [], lists: [], settings: {} };
 }

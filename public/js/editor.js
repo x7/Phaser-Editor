@@ -5,7 +5,7 @@ import { renderOutline } from './outline.js';
 import { inspector } from './inspector.js';
 import { prefs, onPrefs, prefsSections, resetPrefs, setPref, formControls, THEMES } from './prefs.js';
 import { SHORTCUTS, shortcutTable } from './shortcuts.js';
-import { SCENE_SIZES, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, className, emptyScene } from './shared.js';
+import { SCENE_SIZES, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, className, emptyScene, keyOwner } from './shared.js';
 import { frameCanvas, resetFrames } from './frames.js';
 import { docs, highlight, openDoc, showScene, closeDoc, refreshDocs, flushWrites, DOC_ICONS } from './docs.js';
 
@@ -224,8 +224,15 @@ Object.assign(editor, {
     async createScene(body) {
         const scene = await this.projectCall('POST', projectUrl() + '/scenes', body);
         this.project.scenes.push(scene);
-        this.scenes.set(scene.name, newSceneState(normalizeDoc({})));
+        this.scenes.set(scene.name, newSceneState(normalizeDoc(await api.get(sceneUrl(scene.name)))));
         await this.openScene(scene.name);
+    },
+
+    async duplicateScene(name) {
+        await this.saveAll(true);
+        await this.createScene({ copyOf: name });
+        renderTabs();
+        this.setStatus('Duplicated ' + name + ' as ' + this.active, 'ok');
     },
 
     addScene() {
@@ -287,7 +294,7 @@ Object.assign(editor, {
         const meta = this.sceneMeta(this.active);
         const key = String(value).trim();
         const wanted = key || className(meta.name);
-        const clash = this.project.scenes.find((scene) => scene !== meta && (scene.key || className(scene.name)) === wanted);
+        const clash = keyOwner(this.project.scenes, wanted, meta.name);
         if(clash) {
             this.setStatus(`${clash.name} already uses the key ${wanted}`, 'error');
             inspector.render();
@@ -311,6 +318,12 @@ Object.assign(editor, {
         }
         if (this.sceneMeta(next)) {
             this.setStatus('A scene named ' + next + ' already exists', 'error');
+            return false;
+        }
+
+        const owner = !this.sceneMeta(name).key && keyOwner(this.project.scenes, next, name);
+        if(owner) {
+            this.setStatus(`${owner.name} already uses the key ${next}`, 'error');
             return false;
         }
         await this.saveAll(true);
@@ -1059,6 +1072,7 @@ function sceneMenu(scene) {
     return [
         { label: 'Open', run: () => editor.openScene(scene.name) },
         { label: 'Rename…', run: () => editor.renameScene(scene.name) },
+        { label: 'Duplicate', run: () => editor.duplicateScene(scene.name) },
         { label: 'Start the game here', disabled: editor.project.startScene === scene.name, run: () => editor.setStartScene(scene.name) },
         '-',
         { label: 'Delete…', danger: true, disabled: editor.project.scenes.length === 1, run: () => editor.deleteScene(scene.name) },
@@ -1290,6 +1304,7 @@ function menuCommands() {
             { label: 'Add images or atlas…', run: () => $('#file-input').click() },
             '-',
             { label: 'Rename scene…', run: () => editor.renameScene(editor.active) },
+            { label: 'Duplicate scene', run: () => editor.duplicateScene(editor.active) },
             { label: 'Start the game here', disabled: editor.project.startScene === editor.active, run: () => editor.setStartScene(editor.active) },
             { label: 'View generated code', run: () => editor.viewCode() },
             '-',

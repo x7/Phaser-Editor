@@ -20,6 +20,14 @@ export function className(name) {
     return /^\d/.test(ret) ? 'Scene' + ret : ret;
 }
 
+export function sceneKey(scene) {
+    return scene.key || className(scene.name);
+}
+
+export function keyOwner(scenes, key, except) {
+    return scenes.find((scene) => scene.name !== except && sceneKey(scene) === key) || null;
+}
+
 // js keywords plus everything Phaser.Scene already uses, a this.time or this.events field would replace the scene's own
 const RESERVED = new Set(['points', 'this', 'class', 'const', 'let', 'var', 'new', 'function', 'return', 'scene',
     'default', 'delete', 'in', 'of', 'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'break', 'continue', 'try',

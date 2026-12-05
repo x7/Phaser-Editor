@@ -7,7 +7,7 @@ const { compileScene, compileMain, compileIndex, className, DEFAULT_SETTINGS } =
 const { listTemplates, buildTemplate } = require('./templates');
 const { listAtlases } = require('./atlases');
 const { isPhaserEditorScene, convertPhaserScene } = require('./phaser-import');
-const { slugify, emptyScene, DEFAULT_BACKGROUND } = require('./public/js/shared.js');
+const { slugify, emptyScene, DEFAULT_BACKGROUND, sceneKey, keyOwner } = require('./public/js/shared.js');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PROJECTS_DIR = path.join(__dirname, 'projects');
@@ -310,10 +310,10 @@ function sceneMetaFrom(name, scene) {
     return { name, width: scene.width, height: scene.height, background: scene.background, key: scene.key };
 }
 
-function sceneNameFor(project) {
-    const names = new Set(project.scenes.map((scene) => scene.name));
+function sceneNameFor(project, base = 'Level') {
+    const names = new Set(project.scenes.flatMap((scene) => [scene.name, sceneKey(scene)]));
 
-    return uniqueName('Level', (name) => names.has(name));
+    return uniqueName(base, (name) => names.has(name));
 }
 
 function createProject(name, body) {
@@ -527,13 +527,52 @@ async function duplicateProject({ request, ctx }) {
     return { slug: copySlug };
 }
 
+function copyScene(directory, project, from) {
+    const source = project.scenes.find((scene) => scene.name === from);
+    if(!source) {
+        throw httpError(404, 'no such scene');
+    }
+
+    const name = sceneNameFor(project, from + 'Copy');
+    const doc = readJson(sceneFile(directory, from), emptyScene());
+    const [sceneTo, thumbTo, codeTo] = sceneFiles(directory, name);
+    const meta = sceneMetaFrom(name, { ...source, key: undefined });
+    writeScene(sceneTo, { ...doc, ...meta, key: undefined, name: undefined });
+
+    const thumb = sceneFiles(directory, from)[1];
+    if(fs.existsSync(thumb)) {
+        fs.copyFileSync(thumb, thumbTo);
+    }
+
+    const previous = previousCode(directory, from);
+    if(previous) {
+        const withCopy = { ...project, scenes: [...project.scenes, meta] };
+        fs.writeFileSync(codeTo, compileScene(withCopy, meta, doc, previous, atlasMap(directory)));
+    }
+
+    return meta;
+}
+
 async function addScene({ request, ctx }) {
     const body = await readJsonBody(request);
-    const template = sceneTemplate(body);
     const project = readJson(ctx.projectFile);
+    if(body.copyOf) {
+        const copy = copyScene(ctx.directory, project, String(body.copyOf));
+        project.scenes.push(copy);
+        saveProject(ctx.projectFile, project);
+
+        return copy;
+    }
+
+    const template = sceneTemplate(body);
     const sceneName = body.name ? className(body.name) : sceneNameFor(project);
     if (project.scenes.some((scene) => scene.name === sceneName)) {
         throw httpError(409, 'a scene named ' + sceneName + ' already exists');
+    }
+
+    const owner = keyOwner(project.scenes, sceneName);
+    if(owner) {
+        throw httpError(409, owner.name + ' already uses the key ' + sceneName);
     }
     const meta = sceneMetaFrom(sceneName, template);
     project.scenes.push(meta);

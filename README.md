@@ -31,7 +31,7 @@ Click **New project** and pick a starting point:
 * **Mobile menu** is a portrait menu sized for phones
 * **Pixel art** is a small 320×180 scene with crisp scaling
 
-Every project is a folder inside `projects/`, next to the editor. Each scene is saved as its own `.scene` file in the project's `scenes` folder, the same way Phaser Editor does it, and the Files panel opens them as tabs.
+Every project is a folder inside `projects/`, next to the editor. Each scene is saved as its own `.scene` file in the project's `scenes` folder, the same way Phaser Editor does it, and the Files panel opens them as tabs. Right click a scene and pick **Duplicate** to copy it, objects, size, background and your own code included, as `LevelCopy`.
 
 The editor keeps an eye on the project folder while it's open. Copy a `.scene` from another project into `scenes`, drop images or atlases into `assets`, or add your own `.js` files anywhere in `export` and they show up within a second or two. Delete them and they disappear. A `.scene` file remembers its size and background, so copying one between projects keeps it the way it was. Every saved `.scene` also ends with a `meta` block naming the app, its version and the repo, like the one Atlas Packer puts in its atlas files.
 

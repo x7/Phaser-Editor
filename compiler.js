@@ -1,4 +1,4 @@
-const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, fullHex, isTinted } = require('./public/js/shared.js');
+const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, fullHex, isTinted, sceneKey } = require('./public/js/shared.js');
 
 const USER_BLOCKS = {
     head: [null, '/* START OF COMPILED CODE */'],
@@ -233,10 +233,6 @@ function tintLines(object, v) {
     }
 
     return [];
-}
-
-function sceneKey(scene) {
-    return scene.key || className(scene.name);
 }
 
 function displayLines(object, v) {

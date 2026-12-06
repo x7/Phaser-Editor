@@ -108,6 +108,11 @@ function drawText(ctx, object) {
         ctx.clip();
     }
 
+    if(object.backgroundColor) {
+        ctx.fillStyle = object.backgroundColor;
+        ctx.fillRect(boxLeft, boxTop, blockWidth, blockHeight);
+    }
+
     const left = boxLeft + pad.left;
     const top = boxTop + pad.top;
     const innerWidth = blockWidth - pad.left - pad.right;

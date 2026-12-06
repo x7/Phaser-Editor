@@ -218,6 +218,7 @@ function textObject(object, offset) {
         resolution: object.resolution || 0,
         ...Object.fromEntries(PADDING_KEYS.map((key) => [key, object[key] || 0])),
         ...(object.fontStyle ? { fontStyle: object.fontStyle } : {}),
+        ...(object.backgroundColor && !bitmap ? { backgroundColor: object.backgroundColor } : {}),
         originX: object.originX ?? 0,
         originY: object.originY ?? 0,
         scaleX: object.scaleX ?? 1,

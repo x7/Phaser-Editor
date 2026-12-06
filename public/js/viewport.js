@@ -522,13 +522,14 @@ export class Viewport {
             view.setStyle({
                 fontFamily: object.font || 'Arial', fontSize: (object.fontSize || 20) + 'px', fontStyle: object.fontStyle || '', color: object.color || '#ffffff',
                 stroke: object.stroke || '#000000', strokeThickness: object.strokeThickness || 0, align: object.align || 'left',
-                shadow: textShadow(object) || NO_SHADOW, maxLines: object.maxLines || 0, resolution: object.resolution || 0,
+                shadow: textShadow(object) || NO_SHADOW, maxLines: object.maxLines || 0, resolution: object.resolution || 1,
             });
             view.setWordWrapWidth(object.wrapWidth || null);
             view.setLineSpacing(object.lineSpacing || 0);
             view.setLetterSpacing(object.letterSpacing || 0);
             view.setFixedSize(object.fixedWidth || 0, object.fixedHeight || 0);
             view.setPadding(textPadding(object));
+            view.setBackgroundColor(object.backgroundColor || null);
         }
         if (view.setOrigin && !view.pending) {
             view.setOrigin(object.originX ?? 0.5, object.originY ?? 0.5);

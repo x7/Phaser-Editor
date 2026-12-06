@@ -590,6 +590,8 @@ export const inspector = {
             this.prop('Font', this.fontInput(this.text({ get: get('font', 'Arial'), set: set('font', 'Font') }))),
             this.prop('Size', this.number({ axis: 'px', min: 4, title: 'font size', ...field('fontSize', 'Font size', 20) }), this.color(object.color, set('color', 'Text color'))),
             this.prop('Outline', this.number({ axis: 'px', min: 0, title: 'outline', ...field('strokeThickness', 'Outline', 0) }), this.color(object.stroke || '#000000', set('stroke', 'Outline color'))),
+            this.prop('Background', this.checkbox('Fill', () => Boolean(object.backgroundColor), (value) => set('backgroundColor', 'Text background')(value ? '#000000' : undefined)),
+                object.backgroundColor ? this.color(object.backgroundColor, set('backgroundColor', 'Text background')) : null),
             this.prop('Align', this.segmented({ left: 'Left', center: 'Center', right: 'Right' }, object.align || 'left', set('align', 'Align text'))),
             this.prop('Wrap', this.number({ axis: 'W', min: 0, title: 'wrap width (0 = off)', ...wrap, set: (value) => wrap.set(value || 0) })),
             this.numberPair('Fixed size', ['fixedWidth', 'fixedHeight'], (key) => field(key, 'Fixed size', 0), { axes: ['W', 'H'], min: 0 }),

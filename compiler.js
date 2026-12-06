@@ -149,6 +149,9 @@ function textStyle(object) {
     if (object.wrapWidth) {
         style.push(`wordWrap: { width: ${num(object.wrapWidth)} }`);
     }
+    if(object.backgroundColor) {
+        style.push(`backgroundColor: ${js(object.backgroundColor)}`);
+    }
 
     for(const key of TEXT_STYLE_NUMBERS.filter((item) => object[item])) {
         style.push(`${key}: ${num(object[key])}`);

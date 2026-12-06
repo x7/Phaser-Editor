@@ -362,6 +362,17 @@ canvas.drawn { display: block; }
     animation: fade 0.08s ease-out;
 }
 .context-menu.from-bar { min-width: 240px; }
+.context-menu.font-menu { max-height: 340px; overflow-y: auto; }
+.font-arrow {
+    flex: none;
+    align-self: stretch;
+    width: 22px;
+    border: 0;
+    background: transparent;
+    color: var(--faint);
+    cursor: pointer;
+}
+.font-arrow:hover { color: var(--accent); }
 .menu-item {
     display: flex;
     align-items: center;

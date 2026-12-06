@@ -1,4 +1,4 @@
-import { $, h, plural } from './ui.js';
+import { $, h, plural, contextMenu } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
@@ -18,6 +18,33 @@ const ALIGNS = [['left', '⇤', 'Align left'], ['center', '↔', 'Align centres 
 const DISTRIBUTES = [['x', '⋯', 'Distribute horizontally, equal gaps (3 or more objects)'], ['y', '⋮', 'Distribute vertically, equal gaps (3 or more objects)']];
 
 const SCOPES = { local: 'Local', class: 'Class', public: 'Public' };
+
+function projectFonts() {
+    const fonts = new Set();
+    for(const { doc } of editor.scenes.values()) {
+        for(const object of doc.objects) {
+            if(object.type === 'text' && object.font) {
+                fonts.add(object.font);
+            }
+        }
+    }
+
+    return [...fonts].filter((font) => !FONTS.includes(font)).sort();
+}
+
+function fontItem(font, current, set) {
+    return { label: h('span', { style: `font-family: ${font}` }, font), checked: font === current, run: () => set(font) };
+}
+
+function fontMenuItems(current, set) {
+    const used = projectFonts().map((font) => fontItem(font, current, set));
+    const common = FONTS.map((font) => fontItem(font, current, set));
+    if(!used.length) {
+        return common;
+    }
+
+    return [...used, '-', ...common];
+}
 
 function miniButton(label, run, extra = {}) {
     return h('button', { class: 'mini-button' + (extra.danger ? ' danger' : ''), onclick: run, title: extra.title }, label);
@@ -168,11 +195,15 @@ export const inspector = {
         return h('div', { class: 'input' + (readonly ? ' readonly' : '') }, input);
     },
 
-    fontInput(field) {
-        if (!document.getElementById('font-list')) {
-            document.body.append(h('datalist', { id: 'font-list' }, FONTS.map((font) => h('option', { value: font }))));
-        }
-        field.querySelector('input').setAttribute('list', 'font-list');
+    fontInput(get, set) {
+        const field = this.text({ get, set });
+        const arrow = h('button', { class: 'font-arrow', title: 'Pick a font' }, '▾');
+        arrow.addEventListener('click', () => {
+            const bounds = field.getBoundingClientRect();
+            const menu = contextMenu(bounds.left, bounds.bottom + 2, fontMenuItems(get(), set), 'font-menu');
+            menu.style.minWidth = bounds.width + 'px';
+        });
+        field.append(arrow);
 
         return field;
     },
@@ -603,7 +634,7 @@ export const inspector = {
         return this.section('Text', [
             this.prop('Text', textarea),
             this.prop('Style', this.segmented({ '': 'Regular', bold: 'Bold', italic: 'Italic', 'bold italic': 'Both' }, object.fontStyle || '', (value) => set('fontStyle', 'Font style')(value || undefined))),
-            this.prop('Font', this.fontInput(this.text({ get: get('font', 'Arial'), set: set('font', 'Font') }))),
+            this.prop('Font', this.fontInput(get('font', 'Arial'), set('font', 'Font'))),
             this.prop('Size', this.number({ axis: 'px', min: 4, title: 'font size', ...field('fontSize', 'Font size', 20) }), this.color(object.color, set('color', 'Text color'))),
             this.prop('Outline', this.number({ axis: 'px', min: 0, title: 'outline', ...field('strokeThickness', 'Outline', 0) }), this.color(object.stroke || '#000000', set('stroke', 'Outline color'))),
             this.prop('Background', this.checkbox('Fill', () => Boolean(object.backgroundColor), (value) => set('backgroundColor', 'Text background')(value ? '#000000' : undefined)),

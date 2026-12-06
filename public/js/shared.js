@@ -107,6 +107,20 @@ export const BLEND_NAMES = ['NORMAL', 'ADD', 'MULTIPLY', 'SCREEN', 'OVERLAY', 'D
     'SOFT_LIGHT', 'DIFFERENCE', 'EXCLUSION', 'HUE', 'SATURATION', 'COLOR', 'LUMINOSITY', 'ERASE', 'SOURCE_IN', 'SOURCE_OUT', 'SOURCE_ATOP',
     'DESTINATION_OVER', 'DESTINATION_IN', 'DESTINATION_OUT', 'DESTINATION_ATOP', 'LIGHTER', 'COPY', 'XOR'];
 
+export const CORNER_ALPHA_KEYS = ['alphaTopLeft', 'alphaTopRight', 'alphaBottomLeft', 'alphaBottomRight'];
+
+export function hasCornerAlpha(object) {
+    return object.type === 'text' || (object.type === 'image' && !object.slice);
+}
+
+export function cornerAlpha(object) {
+    if(!hasCornerAlpha(object) || CORNER_ALPHA_KEYS.every((key) => object[key] === undefined)) {
+        return null;
+    }
+
+    return CORNER_ALPHA_KEYS.map((key) => object[key] ?? object.alpha ?? 1);
+}
+
 export function blendMode(object) {
     const idx = BLEND_NAMES.indexOf(object.blendMode);
 

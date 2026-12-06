@@ -1,7 +1,7 @@
 'use strict';
 
 const path = require('path');
-const { emptyScene, DEFAULT_BACKGROUND, PADDING_KEYS, BLEND_NAMES } = require('./public/js/shared.js');
+const { emptyScene, DEFAULT_BACKGROUND, PADDING_KEYS, BLEND_NAMES, CORNER_ALPHA_KEYS } = require('./public/js/shared.js');
 
 const SCOPES = { CLASS: 'class', PUBLIC: 'public' };
 const IMAGE_TYPES = new Set(['Image', 'Sprite', 'ArcadeImage', 'ArcadeSprite', 'TileSprite', 'NineSlice', 'ThreeSlice']);
@@ -81,6 +81,7 @@ function imageObject(object, offset, assets) {
         flipX: Boolean(object.flipX),
         flipY: Boolean(object.flipY),
         tint: typeof object.tintTopLeft === 'string' ? object.tintTopLeft : '#ffffff',
+        ...cornerProps(object, offset),
     };
     if(object.tintMode === 1 || object.tintFill === true) {
         ret.tintFill = true;
@@ -180,6 +181,12 @@ function shapeObject(object, offset) {
     };
 }
 
+function cornerProps(object, offset) {
+    const keys = CORNER_ALPHA_KEYS.filter((key) => typeof object[key] === 'number');
+
+    return Object.fromEntries(keys.map((key) => [key, object[key] * offset.alpha]));
+}
+
 function shadowProps(object) {
     if(!object['shadow.fill'] && !object['shadow.stroke']) {
         return {};
@@ -208,6 +215,7 @@ function textObject(object, offset) {
         stroke: object.stroke || '#000000',
         strokeThickness: object.strokeThickness || 0,
         ...shadowProps(object),
+        ...cornerProps(object, offset),
         align: textAlign(object.align),
         lineSpacing: object.lineSpacing || 0,
         letterSpacing: object.letterSpacing || 0,

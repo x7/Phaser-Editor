@@ -2,7 +2,7 @@ import { $, h, plural } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
-import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted, SCENE_ACTIONS, PADDING_KEYS } from './shared.js';
+import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted, SCENE_ACTIONS, PADDING_KEYS, hasCornerAlpha, cornerAlpha, CORNER_ALPHA_KEYS } from './shared.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
 const BLEND_OPTIONS = { NORMAL: 'Normal', ADD: 'Add', MULTIPLY: 'Multiply', SCREEN: 'Screen', ERASE: 'Erase' };
@@ -457,10 +457,26 @@ export const inspector = {
         return ret;
     },
 
-    visibilitySection(object, { set, get, live }) {
+    cornerAlphaRows(object, { field }) {
+        if(!hasCornerAlpha(object)) {
+            return [];
+        }
+
+        const pair = (keys) => keys.map((key, idx) => this.number({ axis: idx ? 'R' : 'L', title: key, step: 0.01, places: 2, min: 0, max: 1, ...field(key, 'Corner alpha', object.alpha ?? 1) }));
+        const reset = () => editor.change('Reset corner alpha', () => CORNER_ALPHA_KEYS.forEach((key) => delete object[key]));
+
+        return [
+            this.prop('Alpha top', ...pair(['alphaTopLeft', 'alphaTopRight']), cornerAlpha(object) ? miniButton('Reset', reset) : null),
+            this.prop('Alpha bottom', ...pair(['alphaBottomLeft', 'alphaBottomRight'])),
+        ];
+    },
+
+    visibilitySection(object, fields) {
+        const { set, get, live } = fields;
         const rows = [this.prop('Visible', this.checkbox('Visible', () => object.visible !== false, (value) => set('visible', value ? 'Show' : 'Hide')(value)))];
         if (object.type !== 'zone' && object.type !== 'point') {
             rows.push(this.prop('Alpha', this.alpha(get('alpha', 1), set('alpha', 'Alpha'), live('alpha'))));
+            rows.push(...this.cornerAlphaRows(object, fields));
             rows.push(this.prop('Blend', this.select(this.blendOptions(object), object.blendMode || 'NORMAL', (value) => set('blendMode', 'Blend mode')(value === 'NORMAL' ? undefined : value))));
         }
         rows.push(this.prop('Editor', this.checkbox('Locked (not clickable in the scene)', () => object.locked, (value) => set('locked', value ? 'Lock' : 'Unlock')(value))));

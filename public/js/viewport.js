@@ -1,6 +1,6 @@
 import { prefs, onPrefs } from './prefs.js';
 import { hexNumber } from './ui.js';
-import { SLICE_KEYS, hasOwnSize, imageKind, isThreeSlice, textShadow, textPadding, isTinted, blendMode } from './shared.js';
+import { SLICE_KEYS, hasOwnSize, imageKind, isThreeSlice, textShadow, textPadding, isTinted, blendMode, cornerAlpha } from './shared.js';
 import { projectFileUrl } from './state.js';
 import { DEFAULT_BACKGROUND } from './shared.js';
 
@@ -553,7 +553,7 @@ export class Viewport {
             }
         }
         view.setScale(object.scaleX ?? 1, object.scaleY ?? 1);
-        view.setAlpha(object.alpha ?? 1);
+        view.setAlpha(...(cornerAlpha(object) || [object.alpha ?? 1]));
         view.setBlendMode(blendMode(object));
     }
 

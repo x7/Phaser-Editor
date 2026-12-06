@@ -107,11 +107,14 @@ export const BLEND_NAMES = ['NORMAL', 'ADD', 'MULTIPLY', 'SCREEN', 'OVERLAY', 'D
     'SOFT_LIGHT', 'DIFFERENCE', 'EXCLUSION', 'HUE', 'SATURATION', 'COLOR', 'LUMINOSITY', 'ERASE', 'SOURCE_IN', 'SOURCE_OUT', 'SOURCE_ATOP',
     'DESTINATION_OVER', 'DESTINATION_IN', 'DESTINATION_OUT', 'DESTINATION_ATOP', 'LIGHTER', 'COPY', 'XOR'];
 
-export const BODY_VECTORS = [
-    { name: 'velocity', label: 'Velocity', setter: 'setVelocity', keys: ['bodyVelocityX', 'bodyVelocityY'] },
-    { name: 'acceleration', label: 'Acceleration', setter: 'setAcceleration', keys: ['bodyAccelerationX', 'bodyAccelerationY'] },
-    { name: 'drag', label: 'Drag', setter: 'setDrag', keys: ['bodyDragX', 'bodyDragY'] },
-    { name: 'gravity', label: 'Body gravity', setter: 'setGravity', keys: ['bodyGravityX', 'bodyGravityY'] },
+export const BODY_MOTION = [
+    { label: 'Velocity', setter: 'setVelocity', keys: ['bodyVelocityX', 'bodyVelocityY'], paths: ['velocity.x', 'velocity.y'] },
+    { label: 'Acceleration', setter: 'setAcceleration', keys: ['bodyAccelerationX', 'bodyAccelerationY'], paths: ['acceleration.x', 'acceleration.y'] },
+    { label: 'Drag', setter: 'setDrag', keys: ['bodyDragX', 'bodyDragY'], paths: ['drag.x', 'drag.y'], min: 0 },
+    { label: 'Body gravity', setter: 'setGravity', keys: ['bodyGravityX', 'bodyGravityY'], paths: ['gravity.x', 'gravity.y'] },
+    { label: 'Spin', setter: 'setAngularVelocity', keys: ['bodyAngularVelocity'], paths: ['angularVelocity'], axes: ['°/s'] },
+    { label: 'Spin accel', setter: 'setAngularAcceleration', keys: ['bodyAngularAcceleration'], paths: ['angularAcceleration'], axes: ['°/s²'] },
+    { label: 'Spin drag', setter: 'setAngularDrag', keys: ['bodyAngularDrag'], paths: ['angularDrag'], axes: ['°/s²'], min: 0 },
 ];
 
 export const CORNER_ALPHA_KEYS = ['alphaTopLeft', 'alphaTopRight', 'alphaBottomLeft', 'alphaBottomRight'];

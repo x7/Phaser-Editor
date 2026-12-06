@@ -2,7 +2,7 @@ import { $, h, plural } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
-import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted, SCENE_ACTIONS, PADDING_KEYS, hasCornerAlpha, cornerAlpha, CORNER_ALPHA_KEYS, BODY_VECTORS } from './shared.js';
+import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted, SCENE_ACTIONS, PADDING_KEYS, hasCornerAlpha, cornerAlpha, CORNER_ALPHA_KEYS, BODY_MOTION } from './shared.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
 const BLEND_OPTIONS = { NORMAL: 'Normal', ADD: 'Add', MULTIPLY: 'Multiply', SCREEN: 'Screen', ERASE: 'Erase' };
@@ -652,8 +652,8 @@ export const inspector = {
                 this.checkbox('Immovable', () => object.immovable, setOrClear('immovable', 'Immovable')),
                 this.checkbox('Can be pushed', () => !object.notPushable, (value) => setOrClear('notPushable', 'Pushable')(!value)))));
             rows.push(this.prop('Mass', this.number({ get: get('mass', 1), set: set('mass', 'Mass'), step: 0.1, places: 2, min: 0.01, title: 'mass, used when bodies push each other' })));
-            for(const { name, label, keys } of BODY_VECTORS) {
-                rows.push(this.numberPair(label, keys, (key) => field(key, label, 0), { min: name === 'drag' ? 0 : undefined }));
+            for(const { label, keys, axes, min } of BODY_MOTION) {
+                rows.push(this.numberPair(label, keys, (key) => field(key, label, 0), { axes, min }));
             }
         }
         rows.push(h('p', { class: 'note' }, BODY_NOTES[body]));

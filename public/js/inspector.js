@@ -640,7 +640,10 @@ export const inspector = {
         const setOrClear = (key, label) => (value) => set(key, label)(value && value !== 'none' ? value : undefined);
         const rows = [this.prop('Body', this.segmented({ none: 'None', dynamic: 'Dynamic', static: 'Static' }, body, setOrClear('body', 'Physics body')))];
         if(body !== 'none') {
-            rows.push(this.numberPair('Body size', ['bodyWidth', 'bodyHeight'], (key) => field(key, 'Body size', 0), { axes: ['W', 'H'], min: 0 }));
+            rows.push(this.prop('Shape', this.segmented({ box: 'Box', circle: 'Circle' }, object.bodyCircle ? 'circle' : 'box', (value) => set('bodyCircle', 'Body shape')(value === 'circle' || undefined))));
+            rows.push(object.bodyCircle
+                ? this.prop('Radius', this.number({ axis: 'R', title: 'radius, 0 uses half the width', min: 0, ...field('bodyRadius', 'Body radius', 0) }))
+                : this.numberPair('Body size', ['bodyWidth', 'bodyHeight'], (key) => field(key, 'Body size', 0), { axes: ['W', 'H'], min: 0 }));
             rows.push(this.numberPair('Body offset', ['bodyOffsetX', 'bodyOffsetY'], (key) => field(key, 'Body offset', 0)));
         }
 

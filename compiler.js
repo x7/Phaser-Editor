@@ -322,6 +322,11 @@ function bodySizeLines(object, v) {
         ret.push(`${v}.body.setOffset(${num(object.bodyOffsetX || 0)}, ${num(object.bodyOffsetY || 0)});`);
     }
 
+    if(object.bodyCircle) {
+        ret.push(`${v}.body.setCircle(${object.bodyRadius ? num(object.bodyRadius) : `${v}.width / 2`});`);
+        return ret;
+    }
+
     if(object.bodyWidth || object.bodyHeight) {
         const width = object.bodyWidth ? num(object.bodyWidth) : `${v}.width`;
         const height = object.bodyHeight ? num(object.bodyHeight) : `${v}.height`;

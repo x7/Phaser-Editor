@@ -114,12 +114,15 @@ function bodyFlag(object, key) {
 
 function bodyProps(object) {
     const mass = bodyValue(object, 'mass');
+    const circle = bodyFlag(object, 'geometry') === 0;
 
     return {
         body: 'dynamic',
         immovable: bodyFlag(object, 'immovable') === true || undefined,
         notPushable: bodyFlag(object, 'pushable') === false || undefined,
         mass: mass > 0 && mass !== 1 ? mass : undefined,
+        bodyCircle: circle || undefined,
+        bodyRadius: circle ? bodyFlag(object, 'radius') ?? 64 : undefined,
         bodyWidth: bodyValue(object, 'width'),
         bodyHeight: bodyValue(object, 'height'),
         bodyOffsetX: bodyValue(object, 'offset.x'),

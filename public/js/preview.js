@@ -1,6 +1,8 @@
 import { rgba } from './ui.js';
 import { DEFAULT_BACKGROUND, isThreeSlice, textShadow, textPadding } from './shared.js';
 
+const COMPOSITE = { ADD: 'lighter', MULTIPLY: 'multiply', SCREEN: 'screen', ERASE: 'destination-out' };
+
 const images = new Map();
 
 function loadImage(url) {
@@ -182,6 +184,7 @@ function drawObject(ctx, object, loaded) {
     ctx.translate(object.x || 0, object.y || 0);
     ctx.rotate(((object.angle || 0) * Math.PI) / 180);
     ctx.globalAlpha = object.alpha ?? 1;
+    ctx.globalCompositeOperation = COMPOSITE[object.blendMode] || 'source-over';
     const painters = {
         rectangle: () => drawShape(ctx, object),
         ellipse: () => drawShape(ctx, object),

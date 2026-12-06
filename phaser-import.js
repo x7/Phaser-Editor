@@ -1,7 +1,7 @@
 'use strict';
 
 const path = require('path');
-const { emptyScene, DEFAULT_BACKGROUND, PADDING_KEYS } = require('./public/js/shared.js');
+const { emptyScene, DEFAULT_BACKGROUND, PADDING_KEYS, BLEND_NAMES } = require('./public/js/shared.js');
 
 const SCOPES = { CLASS: 'class', PUBLIC: 'public' };
 const IMAGE_TYPES = new Set(['Image', 'Sprite', 'ArcadeImage', 'ArcadeSprite', 'TileSprite', 'NineSlice', 'ThreeSlice']);
@@ -58,6 +58,7 @@ function common(object, offset) {
         scope: SCOPES[object.scope] || 'local',
         scrollFactorX: object.scrollFactorX ?? 1,
         scrollFactorY: object.scrollFactorY ?? 1,
+        blendMode: object.blendMode > 0 ? BLEND_NAMES[object.blendMode] : undefined,
         scaleX: 1,
         scaleY: 1,
     };

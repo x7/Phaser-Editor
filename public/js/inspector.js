@@ -5,6 +5,7 @@ import { frameCanvas } from './frames.js';
 import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted, SCENE_ACTIONS, PADDING_KEYS } from './shared.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
+const BLEND_OPTIONS = { NORMAL: 'Normal', ADD: 'Add', MULTIPLY: 'Multiply', SCREEN: 'Screen', ERASE: 'Erase' };
 const BODY_TYPES = ['image', 'rectangle', 'ellipse', 'zone', 'text'];
 const BODY_NOTES = {
     none: 'No body: physics ignores this object.',
@@ -447,10 +448,20 @@ export const inspector = {
         }));
     },
 
+    blendOptions(object) {
+        const ret = { ...BLEND_OPTIONS };
+        if(object.blendMode && !ret[object.blendMode]) {
+            ret[object.blendMode] = object.blendMode.toLowerCase().replace(/_/g, ' ') + ' (canvas only)';
+        }
+
+        return ret;
+    },
+
     visibilitySection(object, { set, get, live }) {
         const rows = [this.prop('Visible', this.checkbox('Visible', () => object.visible !== false, (value) => set('visible', value ? 'Show' : 'Hide')(value)))];
         if (object.type !== 'zone' && object.type !== 'point') {
             rows.push(this.prop('Alpha', this.alpha(get('alpha', 1), set('alpha', 'Alpha'), live('alpha'))));
+            rows.push(this.prop('Blend', this.select(this.blendOptions(object), object.blendMode || 'NORMAL', (value) => set('blendMode', 'Blend mode')(value === 'NORMAL' ? undefined : value))));
         }
         rows.push(this.prop('Editor', this.checkbox('Locked (not clickable in the scene)', () => object.locked, (value) => set('locked', value ? 'Lock' : 'Unlock')(value))));
 

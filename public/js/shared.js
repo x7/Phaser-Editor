@@ -103,6 +103,16 @@ export function textPadding(object) {
     return { left, top, right, bottom };
 }
 
+export const BLEND_NAMES = ['NORMAL', 'ADD', 'MULTIPLY', 'SCREEN', 'OVERLAY', 'DARKEN', 'LIGHTEN', 'COLOR_DODGE', 'COLOR_BURN', 'HARD_LIGHT',
+    'SOFT_LIGHT', 'DIFFERENCE', 'EXCLUSION', 'HUE', 'SATURATION', 'COLOR', 'LUMINOSITY', 'ERASE', 'SOURCE_IN', 'SOURCE_OUT', 'SOURCE_ATOP',
+    'DESTINATION_OVER', 'DESTINATION_IN', 'DESTINATION_OUT', 'DESTINATION_ATOP', 'LIGHTER', 'COPY', 'XOR'];
+
+export function blendMode(object) {
+    const idx = BLEND_NAMES.indexOf(object.blendMode);
+
+    return idx > 0 ? idx : 0;
+}
+
 export function textShadow(object) {
     if(!object.shadowFill && !object.shadowStroke) {
         return null;

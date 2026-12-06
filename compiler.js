@@ -1,4 +1,4 @@
-const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, textPadding, PADDING_KEYS, fullHex, isTinted, sceneKey, SCENE_ACTIONS } = require('./public/js/shared.js');
+const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, textPadding, BLEND_NAMES, blendMode, PADDING_KEYS, fullHex, isTinted, sceneKey, SCENE_ACTIONS } = require('./public/js/shared.js');
 
 const USER_BLOCKS = {
     head: [null, '/* START OF COMPILED CODE */'],
@@ -272,6 +272,10 @@ function displayLines(object, v) {
     if (object.type !== 'zone' && (object.alpha ?? 1) !== 1) {
         ret.push(`${v}.alpha = ${num(object.alpha)};`);
     }
+    if(object.type !== 'zone' && blendMode(object)) {
+        ret.push(`${v}.blendMode = Phaser.BlendModes.${BLEND_NAMES[blendMode(object)]};`);
+    }
+
     if (object.visible === false) {
         ret.push(`${v}.visible = false;`);
     }

@@ -1,6 +1,6 @@
 import { prefs, onPrefs } from './prefs.js';
 import { hexNumber } from './ui.js';
-import { SLICE_KEYS, hasOwnSize, imageKind, isThreeSlice, textShadow, textPadding, isTinted } from './shared.js';
+import { SLICE_KEYS, hasOwnSize, imageKind, isThreeSlice, textShadow, textPadding, isTinted, blendMode } from './shared.js';
 import { projectFileUrl } from './state.js';
 import { DEFAULT_BACKGROUND } from './shared.js';
 
@@ -553,6 +553,7 @@ export class Viewport {
         }
         view.setScale(object.scaleX ?? 1, object.scaleY ?? 1);
         view.setAlpha(object.alpha ?? 1);
+        view.setBlendMode(blendMode(object));
     }
 
     updateTiles(view, object) {
@@ -581,6 +582,7 @@ export class Viewport {
             view.setStrokeStyle(object.strokeWidth, hexNumber(object.stroke, 0), object.strokeAlpha ?? 1);
         }
         view.setAlpha(object.alpha ?? 1);
+        view.setBlendMode(blendMode(object));
     }
 
     objectBounds(object) {

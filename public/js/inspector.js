@@ -2,7 +2,7 @@ import { $, h, plural } from './ui.js';
 import { editor, TYPE_NAMES, TYPE_LETTERS, EVENTS, ACTIONS, round, rulesFor, projectFileUrl } from './state.js';
 import { SHAPE_TYPES } from './viewport.js';
 import { frameCanvas } from './frames.js';
-import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted, SCENE_ACTIONS, PADDING_KEYS, hasCornerAlpha, cornerAlpha, CORNER_ALPHA_KEYS } from './shared.js';
+import { codeName, className, hasOwnSize, imageKind, isThreeSlice, textShadow, fullHex, isTinted, SCENE_ACTIONS, PADDING_KEYS, hasCornerAlpha, cornerAlpha, CORNER_ALPHA_KEYS, BODY_VECTORS } from './shared.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia, serif', 'Times New Roman', 'Courier New', 'monospace', 'Impact', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif'];
 const BLEND_OPTIONS = { NORMAL: 'Normal', ADD: 'Add', MULTIPLY: 'Multiply', SCREEN: 'Screen', ERASE: 'Erase' };
@@ -649,6 +649,9 @@ export const inspector = {
             rows.push(this.prop('Options', h('div', { class: 'checks', style: 'flex-direction: column; gap: 4px' },
                 this.checkbox('Collide with the world edges', () => object.worldBounds, setOrClear('worldBounds', 'World bounds')),
                 this.checkbox('Ignore gravity', () => object.noGravity, setOrClear('noGravity', 'Gravity')))));
+            for(const { name, label, keys } of BODY_VECTORS) {
+                rows.push(this.numberPair(label, keys, (key) => field(key, label, 0), { min: name === 'drag' ? 0 : undefined }));
+            }
         }
         rows.push(h('p', { class: 'note' }, BODY_NOTES[body]));
 

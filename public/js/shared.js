@@ -107,6 +107,13 @@ export const BLEND_NAMES = ['NORMAL', 'ADD', 'MULTIPLY', 'SCREEN', 'OVERLAY', 'D
     'SOFT_LIGHT', 'DIFFERENCE', 'EXCLUSION', 'HUE', 'SATURATION', 'COLOR', 'LUMINOSITY', 'ERASE', 'SOURCE_IN', 'SOURCE_OUT', 'SOURCE_ATOP',
     'DESTINATION_OVER', 'DESTINATION_IN', 'DESTINATION_OUT', 'DESTINATION_ATOP', 'LIGHTER', 'COPY', 'XOR'];
 
+export const BODY_VECTORS = [
+    { name: 'velocity', label: 'Velocity', setter: 'setVelocity', keys: ['bodyVelocityX', 'bodyVelocityY'] },
+    { name: 'acceleration', label: 'Acceleration', setter: 'setAcceleration', keys: ['bodyAccelerationX', 'bodyAccelerationY'] },
+    { name: 'drag', label: 'Drag', setter: 'setDrag', keys: ['bodyDragX', 'bodyDragY'] },
+    { name: 'gravity', label: 'Body gravity', setter: 'setGravity', keys: ['bodyGravityX', 'bodyGravityY'] },
+];
+
 export const CORNER_ALPHA_KEYS = ['alphaTopLeft', 'alphaTopRight', 'alphaBottomLeft', 'alphaBottomRight'];
 
 export function hasCornerAlpha(object) {

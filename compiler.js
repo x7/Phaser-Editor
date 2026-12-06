@@ -1,4 +1,4 @@
-const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, textPadding, BLEND_NAMES, blendMode, cornerAlpha, PADDING_KEYS, fullHex, isTinted, sceneKey, SCENE_ACTIONS } = require('./public/js/shared.js');
+const { className, codeName, DEFAULT_SETTINGS, DEFAULT_BACKGROUND, SLICE_KEYS, hasOwnSize, textShadow, textPadding, BLEND_NAMES, blendMode, cornerAlpha, BODY_VECTORS, PADDING_KEYS, fullHex, isTinted, sceneKey, SCENE_ACTIONS } = require('./public/js/shared.js');
 
 const USER_BLOCKS = {
     head: [null, '/* START OF COMPILED CODE */'],
@@ -345,6 +345,10 @@ function bodyLines(object, v) {
     }
     if (object.noGravity) {
         ret.push(`${v}.body.setAllowGravity(false);`);
+    }
+
+    for(const { setter, keys } of BODY_VECTORS.filter((item) => item.keys.some((key) => object[key]))) {
+        ret.push(`${v}.body.${setter}(${keys.map((key) => num(object[key] || 0)).join(', ')});`);
     }
 
     return ret;

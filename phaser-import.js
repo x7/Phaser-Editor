@@ -1,7 +1,7 @@
 'use strict';
 
 const path = require('path');
-const { emptyScene, DEFAULT_BACKGROUND, PADDING_KEYS, BLEND_NAMES, CORNER_ALPHA_KEYS } = require('./public/js/shared.js');
+const { emptyScene, DEFAULT_BACKGROUND, PADDING_KEYS, BLEND_NAMES, CORNER_ALPHA_KEYS, BODY_VECTORS } = require('./public/js/shared.js');
 
 const SCOPES = { CLASS: 'class', PUBLIC: 'public' };
 const IMAGE_TYPES = new Set(['Image', 'Sprite', 'ArcadeImage', 'ArcadeSprite', 'TileSprite', 'NineSlice', 'ThreeSlice']);
@@ -115,6 +115,7 @@ function bodyProps(object) {
         bodyHeight: bodyValue(object, 'height'),
         bodyOffsetX: bodyValue(object, 'offset.x'),
         bodyOffsetY: bodyValue(object, 'offset.y'),
+        ...Object.fromEntries(BODY_VECTORS.flatMap(({ name, keys }) => [[keys[0], bodyValue(object, name + '.x')], [keys[1], bodyValue(object, name + '.y')]])),
     };
 }
 

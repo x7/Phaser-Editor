@@ -347,6 +347,18 @@ function bodyLines(object, v) {
         ret.push(`${v}.body.setAllowGravity(false);`);
     }
 
+    if(object.immovable) {
+        ret.push(`${v}.body.setImmovable(true);`);
+    }
+
+    if(object.notPushable) {
+        ret.push(`${v}.body.pushable = false;`);
+    }
+
+    if(object.mass && object.mass !== 1) {
+        ret.push(`${v}.body.setMass(${num(object.mass)});`);
+    }
+
     for(const { setter, keys } of BODY_VECTORS.filter((item) => item.keys.some((key) => object[key]))) {
         ret.push(`${v}.body.${setter}(${keys.map((key) => num(object[key] || 0)).join(', ')});`);
     }

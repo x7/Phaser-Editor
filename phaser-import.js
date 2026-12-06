@@ -108,9 +108,18 @@ function bodyValue(object, key) {
     return typeof value === 'number' ? value : 0;
 }
 
+function bodyFlag(object, key) {
+    return object['body.' + key] ?? object.body?.[key];
+}
+
 function bodyProps(object) {
+    const mass = bodyValue(object, 'mass');
+
     return {
         body: 'dynamic',
+        immovable: bodyFlag(object, 'immovable') === true || undefined,
+        notPushable: bodyFlag(object, 'pushable') === false || undefined,
+        mass: mass > 0 && mass !== 1 ? mass : undefined,
         bodyWidth: bodyValue(object, 'width'),
         bodyHeight: bodyValue(object, 'height'),
         bodyOffsetX: bodyValue(object, 'offset.x'),

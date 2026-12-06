@@ -648,7 +648,10 @@ export const inspector = {
             rows.push(this.prop('Bounce', this.number({ axis: '↥', get: get('bounce', 0), set: set('bounce', 'Bounce'), step: 0.05, places: 2, min: 0, max: 1, title: 'bounce (0 to 1)' })));
             rows.push(this.prop('Options', h('div', { class: 'checks', style: 'flex-direction: column; gap: 4px' },
                 this.checkbox('Collide with the world edges', () => object.worldBounds, setOrClear('worldBounds', 'World bounds')),
-                this.checkbox('Ignore gravity', () => object.noGravity, setOrClear('noGravity', 'Gravity')))));
+                this.checkbox('Ignore gravity', () => object.noGravity, setOrClear('noGravity', 'Gravity')),
+                this.checkbox('Immovable', () => object.immovable, setOrClear('immovable', 'Immovable')),
+                this.checkbox('Can be pushed', () => !object.notPushable, (value) => setOrClear('notPushable', 'Pushable')(!value)))));
+            rows.push(this.prop('Mass', this.number({ get: get('mass', 1), set: set('mass', 'Mass'), step: 0.1, places: 2, min: 0.01, title: 'mass, used when bodies push each other' })));
             for(const { name, label, keys } of BODY_VECTORS) {
                 rows.push(this.numberPair(label, keys, (key) => field(key, label, 0), { min: name === 'drag' ? 0 : undefined }));
             }

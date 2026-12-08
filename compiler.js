@@ -259,6 +259,19 @@ function tintLines(object, v) {
     return [];
 }
 
+function scrollLines(object, v) {
+    const sx = object.scrollFactorX ?? 1;
+    const sy = object.scrollFactorY ?? 1;
+    if(sx === 1 && sy === 1) {
+        return [];
+    }
+
+    return [
+        `${v}.setScrollFactor(${num(sx)}, ${num(sy)});`,
+        `${v}.setPosition(${v}.x - camera.scrollX * ${num(1 - sx)}, ${v}.y - camera.scrollY * ${num(1 - sy)});`,
+    ];
+}
+
 function displayLines(object, v) {
     const ret = [];
     const scalable = object.type === 'image' || object.type === 'text';
@@ -268,9 +281,7 @@ function displayLines(object, v) {
     if (object.angle) {
         ret.push(`${v}.angle = ${num(object.angle)};`);
     }
-    if((object.scrollFactorX ?? 1) !== 1 || (object.scrollFactorY ?? 1) !== 1) {
-        ret.push(`${v}.setScrollFactor(${num(object.scrollFactorX ?? 1)}, ${num(object.scrollFactorY ?? 1)});`);
-    }
+    ret.push(...scrollLines(object, v));
 
     if (object.type !== 'zone' && (object.alpha ?? 1) !== 1) {
         ret.push(`${v}.alpha = ${num(object.alpha)};`);

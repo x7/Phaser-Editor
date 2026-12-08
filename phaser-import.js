@@ -9,6 +9,7 @@ const ARCADE_TYPES = new Set(['ArcadeImage', 'ArcadeSprite']);
 const TEXT_TYPES = new Set(['Text', 'BitmapText']);
 const GROUP_TYPES = new Set(['Container', 'Layer']);
 const BITMAP_ALIGN = ['left', 'center', 'right'];
+const FONT_UNITS = { px: 1, em: 10, '%': 0.1, rem: 16, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4 };
 
 // Phaser Editor files start with {"id": ..., "sceneType": ...}, ours with {"version": ...}
 function isPhaserEditorScene(head) {
@@ -47,12 +48,24 @@ function textureAsset(texture, assets) {
     return { asset: 'assets/' + texture.key + '.png' };
 }
 
+function rotate(x, y, angle) {
+    const rad = angle * Math.PI / 180;
+
+    return { x: x * Math.cos(rad) - y * Math.sin(rad), y: x * Math.sin(rad) + y * Math.cos(rad) };
+}
+
+function toParent(offset, x, y) {
+    return rotate(x * offset.scaleX, y * offset.scaleY, offset.angle);
+}
+
 function common(object, offset) {
+    const pos = toParent(offset, object.x ?? 0, object.y ?? 0);
+
     return {
         name: object.label || object.type,
-        x: offset.x + (object.x ?? 0) * offset.scaleX,
-        y: offset.y + (object.y ?? 0) * offset.scaleY,
-        angle: object.angle ?? 0,
+        x: offset.x + pos.x,
+        y: offset.y + pos.y,
+        angle: (object.angle ?? 0) + offset.angle,
         alpha: (object.alpha ?? 1) * offset.alpha,
         visible: (object.visible ?? true) && offset.visible,
         scope: SCOPES[object.scope] || 'local',
@@ -177,11 +190,10 @@ function shapeObject(object, offset) {
         height,
     };
     // the shift to the centre turns with the shape
-    const dx = (0.5 - (object.originX ?? 0.5)) * width;
-    const dy = (0.5 - (object.originY ?? 0.5)) * height;
-    const rad = ret.angle * Math.PI / 180;
-    ret.x += (dx * Math.cos(rad) - dy * Math.sin(rad)) * offset.scaleX;
-    ret.y += (dx * Math.sin(rad) + dy * Math.cos(rad)) * offset.scaleY;
+    const turned = rotate((0.5 - (object.originX ?? 0.5)) * width, (0.5 - (object.originY ?? 0.5)) * height, object.angle ?? 0);
+    const shift = toParent(offset, turned.x, turned.y);
+    ret.x += shift.x;
+    ret.y += shift.y;
 
     return {
         ...ret,
@@ -215,6 +227,17 @@ function shadowProps(object) {
     };
 }
 
+function fontPixels(size, fallback) {
+    const match = /^\s*([\d.]+)\s*([a-z%]*)\s*$/i.exec(String(size ?? ''));
+    if(!match) {
+        return fallback;
+    }
+
+    const px = parseFloat(match[1]) * (FONT_UNITS[match[2].toLowerCase() || 'px'] ?? 1);
+
+    return Math.round(px * 100) / 100 || fallback;
+}
+
 function textObject(object, offset) {
     const bitmap = object.type === 'BitmapText';
 
@@ -223,7 +246,7 @@ function textObject(object, offset) {
         type: 'text',
         text: object.text || '',
         font: bitmap ? object.font || 'Arial' : object.fontFamily || 'Courier',
-        fontSize: parseFloat(object.fontSize) || (bitmap ? 32 : 16),
+        fontSize: fontPixels(object.fontSize, bitmap ? 32 : 16),
         color: (bitmap ? object.tintTopLeft : object.color) || '#ffffff',
         stroke: object.stroke || '#ffffff',
         strokeThickness: object.strokeThickness || 0,
@@ -264,9 +287,12 @@ function convertObject(object, offset, assets) {
 }
 
 function childOffset(parent, group) {
+    const pos = toParent(parent, group.x ?? 0, group.y ?? 0);
+
     return {
-        x: parent.x + (group.x ?? 0) * parent.scaleX,
-        y: parent.y + (group.y ?? 0) * parent.scaleY,
+        x: parent.x + pos.x,
+        y: parent.y + pos.y,
+        angle: parent.angle + (group.angle ?? 0),
         scaleX: parent.scaleX * (group.scaleX ?? 1),
         scaleY: parent.scaleY * (group.scaleY ?? 1),
         alpha: parent.alpha * (group.alpha ?? 1),
@@ -282,7 +308,7 @@ function scaleByParent(object, offset) {
     return { ...object, scaleX: object.scaleX * offset.scaleX, scaleY: object.scaleY * offset.scaleY };
 }
 
-const ROOT = { x: 0, y: 0, scaleX: 1, scaleY: 1, alpha: 1, visible: true };
+const ROOT = { x: 0, y: 0, angle: 0, scaleX: 1, scaleY: 1, alpha: 1, visible: true };
 
 function collect(list, offset, assets, out) {
     for(const object of list || []) {

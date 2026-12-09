@@ -399,9 +399,11 @@ function applySceneChanges(directory, project, incoming) {
 
     const keep = new Set(incoming.flatMap((scene) => [scene.name, scene.previousName]));
     for (const name of [...before].filter((item) => !keep.has(item))) {
-        renameIfExists(sceneFile(directory, name), sceneFile(directory, name) + '.deleted');
-        renameIfExists(sceneFile(directory, name) + '.original', sceneFile(directory, name) + '.original.deleted');
-        fs.rmSync(path.join(directory, 'thumbs', name + '.png'), { force: true });
+        const [scene, thumb, code, original] = sceneFiles(directory, name);
+        renameIfExists(scene, scene + '.deleted');
+        renameIfExists(original, original + '.deleted');
+        renameIfExists(code, code + '.removed');
+        fs.rmSync(thumb, { force: true });
     }
     project.scenes = incoming.map((scene) => sceneMetaFrom(scene.name, sceneTemplate(scene)));
 }

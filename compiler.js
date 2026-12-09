@@ -107,10 +107,14 @@ function phaserType(object) {
 
 function atlasLoad(url, info) {
     if (info && info.kind === 'atlas') {
-        return `this.load.atlas(${js(url)}, ${js(info.images[0])}, ${js(url)});`;
+        return [`this.load.atlas(${js(url)}, ${js(info.images[0])}, ${js(url)});`];
     }
 
-    return `this.load.multiatlas(${js(url)}, ${js(url)}, "assets/");`;
+    return [
+        `if(!this.textures.exists(${js(url)})) {`,
+        `\tthis.load.multiatlas(${js(url)}, ${js(url)}, "assets/");`,
+        '}',
+    ];
 }
 
 function preloadLines(doc, atlases) {
@@ -119,7 +123,7 @@ function preloadLines(doc, atlases) {
     const packed = new Set(images.filter((object) => object.frame).map((object) => object.asset));
     const ret = [
         ...[...single].map((asset) => `this.load.image(${js(asset)}, ${js(asset)});`),
-        ...[...packed].map((url) => atlasLoad(url, atlases[url])),
+        ...[...packed].flatMap((url) => atlasLoad(url, atlases[url])),
     ];
 
     return ret.length ? ret : ['// nothing to load'];

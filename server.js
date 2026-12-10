@@ -17,6 +17,7 @@ const SIZE_LIMIT = 8192;
 const IMAGE_FILE = /\.(png|jpe?g|gif|webp)$/i;
 const ASSET_FILE = /\.(png|jpe?g|gif|webp|json)$/i;
 const SCENE_NAME = /^[A-Za-z_$][\w$]*$/;
+const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost']);
 const TYPES = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
     '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
@@ -51,6 +52,16 @@ function httpError(status, message) {
     error.status = status;
 
     return error;
+}
+
+function fromEditor(request) {
+    const host = request.headers.host || '';
+    const origin = request.headers.origin;
+    if(!LOCAL_HOSTS.has(host.replace(/:\d+$/, ''))) {
+        return false;
+    }
+
+    return !origin || origin === 'http://' + host;
 }
 
 function inside(directory, relative) {
@@ -766,6 +777,10 @@ async function handleApi(request, response, parts, url) {
 }
 
 async function handle(request, response) {
+    if(!fromEditor(request)) {
+        throw httpError(403, 'only the editor can use this server');
+    }
+
     const url = new URL(request.url, 'http://localhost');
     const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
 

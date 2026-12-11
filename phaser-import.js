@@ -186,8 +186,8 @@ function shapeObject(object, offset) {
     const height = (object.height ?? 128) * (object.scaleY ?? 1);
     const ret = {
         ...common(object, offset),
-        width,
-        height,
+        width: Math.abs(width),
+        height: Math.abs(height),
     };
     // the shift to the centre turns with the shape
     const turned = rotate((0.5 - (object.originX ?? 0.5)) * width, (0.5 - (object.originY ?? 0.5)) * height, object.angle ?? 0);
